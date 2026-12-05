@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "lichterkette") (type "KiCad") (uri "${KIPRJMOD}/../lichterkette.pretty") (options "") (descr "Projekt-Footprints der Lichterkette"))
+)

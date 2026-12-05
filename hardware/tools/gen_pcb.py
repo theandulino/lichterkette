@@ -30,8 +30,6 @@ OX, OY = 100.0, 100.0      # Lage im KiCad-Blatt
 EDGE = 0.2                 # Courtyard -> Platinenrand
 GAP = float(sys.argv[1]) if len(sys.argv) > 1 else 0.0  # Abstand zwischen Courtyards
 
-TOP_FIXED = ["U1", "J1"]
-TOP_PACK = ["SW2", "C10", "C11", "R11", "C12", "R12", "R13", "R14"]
 
 
 def mm(v):
@@ -112,12 +110,16 @@ class Side:
                 return False
         return True
 
-    def spot(self, w, h):
-        xs = sorted({EDGE} | {rx + rw + GAP for rx, ry, rw, rh in self.rects} | {W - EDGE - w})
-        ys = sorted({EDGE} | {ry + rh + GAP for rx, ry, rw, rh in self.rects} | {H - EDGE - h})
+    def spot(self, w, h, zone=None):
+        """Bester freier Platz (oben-links bevorzugt), optional nur innerhalb zone=(x0,y0,x1,y1)."""
+        x0, y0, x1, y1 = zone if zone else (0, 0, W, H)
+        xs = {max(EDGE, x0), x1 - w, W - EDGE - w} | {rx + rw + GAP for rx, ry, rw, rh in self.rects}
+        ys = {max(EDGE, y0), y1 - h, H - EDGE - h} | {ry + rh + GAP for rx, ry, rw, rh in self.rects}
         best = None
-        for y in ys:
-            for x in xs:
+        for y in sorted(ys):
+            for x in sorted(xs):
+                if x < x0 - 1e-6 or y < y0 - 1e-6 or x + w > x1 + 1e-6 or y + h > y1 + 1e-6:
+                    continue
                 if self.free(x, y, w, h):
                     cand = (y + x * 0.3, x, y)
                     if best is None or cand < best:
@@ -175,53 +177,86 @@ def main():
         fp.SetParent(board)  # Flip() braucht die Platine (sonst Absturz in pcbnew)
         return fp
 
-    # --- feste Teile oben ---
-    u1 = new_fp("U1")
-    orient(u1, 0, False)
-    _, _, w, h = cy_bbox(u1)
-    move_bbox_to(u1, EDGE, (H - h) / 2)
-    top.add(EDGE, (H - h) / 2, w, h)
-    placed["U1"] = u1
+    def facing_rot(ref, bottom, pad_names, direction):
+        """Drehung, bei der die Pads pad_names im Courtyard am weitesten in direction liegen."""
+        best = None
+        for rot in (0, 90, 180, 270):
+            fp = new_fp(ref)
+            orient(fp, rot, bottom)
+            bx, by, bw, bh = cy_bbox(fp)
+            if pad_names is None:
+                # Ursprung liegt auf der Gegenseite des Stößels (Courtyard ragt zum Stößel hin weiter)
+                o = fp.GetPosition()
+                px, py = 2 * bx + bw - pcbnew.ToMM(o.x), 2 * by + bh - pcbnew.ToMM(o.y)
+            else:
+                ps = [p for p in fp.Pads() if p.GetNumber() in pad_names] or list(fp.Pads())
+                px = sum(pcbnew.ToMM(p.GetPosition().x) for p in ps) / len(ps)
+                py = sum(pcbnew.ToMM(p.GetPosition().y) for p in ps) / len(ps)
+            score = {"right": (px - bx) / bw, "left": 1 - (px - bx) / bw,
+                     "down": (py - by) / bh, "up": 1 - (py - by) / bh}[direction]
+            if best is None or score > best[0]:
+                best = (score, rot)
+        return best[1]
 
-    # USB-C: Drehung so wählen, dass die Buchse nach rechts (+x) zeigt (Pads links im Courtyard)
-    best = None
-    for rot in (0, 90, 180, 270):
-        fp = new_fp("J1")
-        orient(fp, rot, False)
-        bx, by, bw, bh = cy_bbox(fp)
-        px = sum(pcbnew.ToMM(p.GetPosition().x) for p in fp.Pads()) / len(fp.Pads())
-        score = (px - bx) / bw  # 0 = Pads ganz links
-        if best is None or score < best[0]:
-            best = (score, rot)
-    j1 = new_fp("J1")
-    orient(j1, best[1], False)
-    _, _, w, h = cy_bbox(j1)
-    move_bbox_to(j1, W - w, (H - h) / 2)  # bündig mit dem rechten Rand
-    top.add(W - w, (H - h) / 2, w, h)
-    placed["J1"] = j1
+    def fix(ref, bottom, rot, anchor):
+        """anchor(w, h) -> (x, y) der Courtyard-Ecke oben links."""
+        fp = new_fp(ref)
+        orient(fp, rot, bottom)
+        _, _, w, h = cy_bbox(fp)
+        x, y = anchor(w, h)
+        move_bbox_to(fp, x, y)
+        (bot if bottom else top).add(x, y, w, h)
+        placed[ref] = fp
 
-    # --- gepackte Teile ---
-    def pack(ref, side, other):
+    def pack(ref, side, zone):
         tried = []
-        for s in (side, other):
-            for rot in (0, 90):
-                fp = new_fp(ref)
-                orient(fp, rot, s is bot)
-                _, _, w, h = cy_bbox(fp)
-                pos = s.spot(w, h)
-                if pos:
-                    tried.append((pos[1] + pos[0] * 0.3 + (0 if s is side else 1000), s, rot, pos, w, h))
+        for z in (zone, None):           # erst in der Zone, sonst irgendwo auf der Seite
+            for s in ((side,) if z else (side, top if side is bot else bot)):
+                for rot in (0, 90):
+                    fp = new_fp(ref)
+                    orient(fp, rot, s is bot)
+                    _, _, w, h = cy_bbox(fp)
+                    pos = s.spot(w, h, z)
+                    if pos:
+                        tried.append((0 if s is side else 1, pos[1] + pos[0] * 0.3, s, rot, pos, w, h))
             if tried:
                 break
         if not tried:
             failed.append(ref)
             return
-        _, s, rot, (x, y), w, h = min(tried, key=lambda t: t[0])
+        _, _, s, rot, (x, y), w, h = min(tried, key=lambda t: (t[0], t[1]))
         fp = new_fp(ref)
         orient(fp, rot, s is bot)
         move_bbox_to(fp, x, y)
         s.add(x, y, w, h)
         placed[ref] = fp
+        if z is None:
+            spill.append(ref)
+
+    # --- feste Positionen ---
+    # Oberseite: ESP links, USB-C rechts (Buchse nach rechts, Pads innen)
+    fix("U1", False, 0, lambda w, h: (EDGE, (H - h) / 2))
+    fix("J1", False, facing_rot("J1", False, set(), "left"), lambda w, h: (W - w, (H - h) / 2))
+    # Positionen laut Wunsch beim BLICK AUF DIE UNTERSEITE: LED-Pads oben links, Taster oben rechts.
+    # In der Draufsicht von oben (Koordinaten hier) ist das gespiegelt:
+    # Seitentaster oben links, Stößel zum oberen Rand (bündig); in der Unterseiten-Ansicht oben rechts
+    fix("SW2", True, facing_rot("SW2", True, None, "up"), lambda w, h: (EDGE, 0.0))
+    # LED-Pads oben rechts
+    fix("TP13", True, 0, lambda w, h: (W - EDGE - w, EDGE))
+    fix("TP14", True, 0, lambda w, h: (W - EDGE - 2 * w - GAP, EDGE))
+
+    # --- Funktionsgruppen (Zonen in Platinenkoordinaten, Draufsicht von oben) ---
+    groups = [
+        (top, (13.5, 0, 17.5, H), ["C10", "C11", "R11", "C12", "R12", "R13", "R14"]),       # ESP-Beschaltung
+        (bot, (14.5, 0, W, 7.0), ["U4", "R16", "C13", "C14", "R15"]),                       # LED-Treiber
+        (bot, (4.5, 0, 16.0, 7.0), ["U3", "L1", "C7", "C8", "C5", "C6"]),                   # Buck-Boost
+        (bot, (0, 4.0, 7.0, 8.0), ["C15"]),                                                 # Taster
+        (bot, (0, 6.5, 11.5, H), ["TP9", "TP10", "TP11", "F1",                              # Akku, NTC, Messung
+                                   "R9", "R10", "C4", "J4"]),
+        (bot, (10.0, 6.5, W, H), ["Q1", "U2", "Q3", "Q2", "D1", "C3", "C1", "R3",           # Lader + Power-Path
+                                  "R5", "C2", "R6", "R7", "R8", "R4", "R1", "R2"]),
+    ]
+    spill = []
 
     def area_of(ref):
         fp = new_fp(ref)
@@ -229,11 +264,14 @@ def main():
         _, _, w, h = cy_bbox(fp)
         return w * h
 
-    for ref in sorted(TOP_PACK, key=area_of, reverse=True):
-        pack(ref, top, bot)
-    rest = [r for r in comps if r not in placed and r not in TOP_PACK]
+    grouped = set()
+    for side, zone, refs in groups:
+        for ref in sorted(refs, key=area_of, reverse=True):
+            pack(ref, side, zone)
+            grouped.add(ref)
+    rest = [r for r in comps if r not in placed and r not in grouped]
     for ref in sorted(rest, key=area_of, reverse=True):
-        pack(ref, bot, top)
+        pack(ref, bot, None)
 
     # Netze an Pads; Bestückungsdruck-Bezeichner ausblenden (zu dicht, bleiben auf Fab-Lage sichtbar)
     for ref, fp in placed.items():
@@ -251,6 +289,7 @@ def main():
     print("oben : %3d Teile, %5.1f mm2 = %3.0f %%" % (len(top.rects), top.area(), top.area() / total * 100))
     print("unten: %3d Teile, %5.1f mm2 = %3.0f %%" % (len(bot.rects), bot.area(), bot.area() / total * 100))
     print("KEIN PLATZ für:", ", ".join(failed) if failed else "-")
+    print("außerhalb der Gruppe:", ", ".join(spill) if spill else "-")
     print("oben :", ", ".join(sorted(r for r, f in placed.items() if not f.IsFlipped())))
     print("unten:", ", ".join(sorted(r for r, f in placed.items() if f.IsFlipped())))
 

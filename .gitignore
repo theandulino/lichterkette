@@ -21,3 +21,5 @@ hardware/fp-info-cache
 hardware/tools/__pycache__/
 hardware/*.kicad_prl
 hardware/~*.lck
+hardware/**/*.kicad_prl
+hardware/**/*-backups/

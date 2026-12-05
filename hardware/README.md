@@ -30,9 +30,37 @@ Umriss, 4 Lagen, JLCPCB-taugliche Regeln, alle Footprints mit Netzen, **automati
 |---|---|
 | ![oben](preview/pcb_top.png) | ![unten](preview/pcb_bottom.png) |
 
-Das ist ein **Machbarkeitsnachweis**, kein fertiges Layout: Die Bauteile sind nach Größe gepackt, nicht nach
-Funktion gruppiert. Für das echte Layout muss u. a. die Spule direkt an den TPS63001, der PNP mit Kupferfläche
-weg von den Akkus, und der Taster an die Stelle der Gehäuseöffnung.
+Die Bauteile sind **nach Funktion gruppiert** (Zonen in `tools/gen_pcb.py`), noch **nicht geroutet**.
+
+Feste Positionen, **beim Blick auf die Unterseite**: LED-Pads oben links, Seitentaster (Panasonic EVQ-P7A) oben
+rechts mit dem Stößel bündig zum oberen Rand. Oberseite: ESP32-C6-MINI-1U links, USB-C rechts.
+Flashen über 6 Pogo-Pads (J4, 2 × 3, 1,27 mm) an der Unterseite, Gegenstück ist das Programmierboard.
+
+## Programmierboard ([`programmer/`](programmer))
+
+Separate kleine Platine (30 × 18 mm, 2 Lagen, einseitig) zum **ersten Flashen** über die 6 Pogo-Pads (J4)
+an der Unterseite der Lichterkette. Danach laufen Updates per WLAN (OTA).
+
+- USB-C mit Daten → **CH340C** (läuft mit 3,3 V, also 3,3-V-Pegel) → 470-Ω-Schutzwiderstände → Pogo-Pins
+- **Auto-Reset** wie bei den ESP32-DevKits: DTR/RTS → 2× MMBT3904 → EN / BOOT (IO9). `idf.py flash` startet den Bootloader von selbst
+- **AP2112K-3.3** versorgt den CH340C. **JP1** (Lötbrücke, offen) gibt 3,3 V an die Kette, falls sie ohne Akku geflasht werden soll
+- **Pogo-Pins P50** (Ø 0,68 mm) im 1,27-mm-Raster, **gespiegelt**, damit sie von unten auf die Pads passen
+
+| Pogo | Signal |
+|---|---|
+| 1 | +3V3 (nur über JP1) |
+| 2 | GND |
+| 3 | TXD0 der Kette → RXD CH340 |
+| 4 | RXD0 der Kette ← TXD CH340 |
+| 5 | EN |
+| 6 | BOOT (IO9) |
+
+![Programmierboard](preview/programmer_top.png)
+
+```powershell
+python hardware/programmer/gen_programmer.py
+& "C:\Program Files\KiCad\10.0\bin\python.exe" hardware/programmer/gen_programmer_pcb.py
+```
 
 ## Blockschaltbild
 

@@ -87,7 +87,7 @@ sch.part("Q1", "Transistor_BJT:BCX53", "BCX53-16", g(48), g(52),
 R("R5", "5.62k 1%", g(10), g(72), "CHG_PROG", "GND")       # I = 930 * 1,5 V / R = 248 mA
 C("C2", "1n C0G", g(42), g(66), "CHG_TIMER", "GND")        # t = 1,567e6 * 5620 * 1n = 8,8 h
 R("R6", "4.42k 1%", g(4), g(48), "VBUS", "CHG_NTC")        # R_HOT = R_NTC(45 C)
-# Thermistor sitzt am Akku, verbunden über zwei Lötpads (TP11/TP12)
+# Thermistor sitzt am Akku, verbunden über TP11 (NTC) und TP10 (Akku -)
 sch.part("TH1", "Device:Thermistor_NTC", "10k B3435 (am Akku)", g(4), g(60),
          {"1": "CHG_NTC", "2": "GND"}, on_board=False, mpn="Murata NXRT15XH103FA1B040 (bedrahtet)")
 C("C3", "10u", g(54), g(64), "VCELL", "GND", fp=C0603)    # C_BAT gegen Kontaktprellen
@@ -101,8 +101,9 @@ sch.text("3  Akku 2x NiMH AA + Power-Path (USB versorgt die Last beim Laden). Au
 PAD = "TestPoint:TestPoint_Pad_1.5x1.5mm"
 sch.part("TP9", "Connector:TestPoint", "Akku +", g(10), g(106), {"1": "BAT_RAW"}, footprint=PAD)
 sch.part("TP10", "Connector:TestPoint", "Akku -", g(16), g(106), {"1": "GND"}, footprint=PAD)
-sch.part("TP11", "Connector:TestPoint", "NTC", g(10), g(124), {"1": "CHG_NTC"}, footprint=PAD)
-sch.part("TP12", "Connector:TestPoint", "NTC GND", g(16), g(124), {"1": "GND"}, footprint=PAD)
+# NTC: ein Bein an TP11, das andere zusammen mit dem Akku-Minus-Draht auf TP10
+sch.part("TP11", "Connector:TestPoint", "NTC", g(10), g(124), {"1": "CHG_NTC"},
+         footprint="TestPoint:TestPoint_Pad_1.0x1.0mm")
 sch.part("F1", "Device:Polyfuse", "1.1A hold", g(18), g(112), {"1": "BAT_RAW", "2": "VCELL"},
          footprint="Fuse:Fuse_1206_3216Metric", mpn="Bourns MF-MSMF110-2")
 # P-FET: ohne USB leitend (Gate = VBUS = 0 V), mit USB gesperrt; Body-Diode Akku -> Last
@@ -170,12 +171,15 @@ sch.part("TP13", "Connector:TestPoint", "LED A", g(190), g(16), {"1": "LED_A"}, 
 sch.part("TP14", "Connector:TestPoint", "LED B", g(196), g(16), {"1": "LED_B"}, footprint=PAD)
 
 # ======================================================================== Taster + Testpunkte
-sch.text("7  Taster + Programmier-Pads (UART, Pogo-Pins)", g(150), g(50))
+sch.text("7  Seitentaster + Pogo-Pads zum Flashen (UART)", g(150), g(50))
 sch.part("SW2", "Switch:SW_Push", "Taster", g(158), g(58), {"1": "BTN", "2": "GND"},
-         footprint="Button_Switch_SMD:SW_SPST_B3U-1000P", mpn="Omron B3U-1000P")
+         footprint="Button_Switch_SMD:SW_SPST_EVQP7A", mpn="Panasonic EVQ-P7A01P (seitlich, 90°)")
 C("C15", "100n", g(168), g(60), "BTN", "GND")
-for i, net in enumerate(("+3V3", "GND", "EN", "BOOT", "TXD0", "RXD0")):
-    TPT("TP%d" % (i + 1), net, g(150 + 7 * i), g(74))
+# Pogo-Pads zum Flashen (Gegenstück: Programmierboard, hardware/programmer)
+#   1 +3V3   2 GND   3 TXD0   4 RXD0   5 EN   6 BOOT (IO9)
+sch.part("J4", "Connector_Generic:Conn_02x03_Odd_Even", "Prog (Pogo)", g(158), g(78),
+         {"1": "+3V3", "2": "GND", "3": "TXD0", "4": "RXD0", "5": "EN", "6": "BOOT"},
+         footprint="lichterkette:Prog_Pogo_2x3_P1.27mm")
 
 sch.save(OUT)
 print("geschrieben:", os.path.normpath(OUT), "-", len(sch.parts), "Bauteile")
