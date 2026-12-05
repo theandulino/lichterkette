@@ -1,7 +1,8 @@
 /*
  * Lichterkette – ESP32-C6 Firmware
  *
- * Versorgung: 2x NiMH AA -> Boost 3,3 V -> ESP32-C6 + DRV8837 -> LED-Kette
+ * Versorgung: 2x NiMH AA -> Boost 3,3 V (TPS613221A) -> ESP32-C6 + DRV8837 -> LED-Kette
+ * Laden:      USB-C 5 V -> LTC4060 (eigenständig, -dV/Timer/NTC)
  * Steuerung:  lokale HTTP/JSON-API im WLAN (docs/api.md), mDNS "_lichter._tcp"
  */
 #include "freertos/FreeRTOS.h"
@@ -83,9 +84,10 @@ static void enter_cutoff_sleep(void)
     lk_led_get(&st);
     st.on = false;
     lk_led_set(&st, 0);
+    lk_battery_save();
     vTaskDelay(pdMS_TO_TICKS(200));
-    /* Aufwachen nur über USB (VBUS high). nSLEEP des DRV8837 hat einen externen Pull-down. */
-    esp_sleep_enable_ext1_wakeup_io(1ULL << CONFIG_LK_PIN_VBUS, ESP_EXT1_WAKEUP_ANY_HIGH);
+    /* Aufwachen nur über USB (LTC4060 ~ACP geht low). nSLEEP des DRV8837 hat einen externen Pull-down. */
+    esp_sleep_enable_ext1_wakeup_io(1ULL << CONFIG_LK_PIN_ACP, ESP_EXT1_WAKEUP_ANY_LOW);
     esp_deep_sleep_start();
 }
 

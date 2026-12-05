@@ -148,10 +148,10 @@ auch unsignierte Anfragen. Das ist der Standard für v1, damit `curl`-Tests funk
 |---|---|
 | `brightness` | 0–100, wahrgenommene Helligkeit (Gamma-korrigiert) |
 | `battery.mv` | Spannung der 2 NiMH-Zellen in Reihe (mV), unter Last kompensiert |
-| `battery.pct` | 0–100. Ohne USB aus der NiMH-Kurve (flach, daher grob); beim Laden aus der Ladezeit geschätzt |
+| `battery.pct` | 0–100 aus einem Software-Coulomb-Zähler (LED-Last, Grundverbrauch, Ladestrom), mit der Spannung abgeglichen |
 | `battery.usb` | USB-Kabel steckt |
 | `battery.charging` | Ladestrom fließt |
-| `battery.full` | USB steckt, Laden beendet (Zeit oder Spannungsgrenze) |
+| `battery.full` | USB steckt, Laden beendet (LTC4060 fertig oder Ladelimit der Firmware) |
 | `battery.low` | Unter `low_mv`; Helligkeit ist dann auf 30 % begrenzt |
 
 ### `POST /api/v1/state` (signiert)

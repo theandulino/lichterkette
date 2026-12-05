@@ -1,17 +1,22 @@
 /*
- * Akku: 2x NiMH AA in Reihe (Originalfach).
+ * Akku: 2x NiMH AA in Reihe (Originalfach), Laden mit LTC4060 (eigenständig).
  *
- *   VBAT --[1M]--+--[1M]-- GND        +100 nF an der Mitte (filtert auch die Last-Spitzen)
- *                +-- ADC (CONFIG_LK_PIN_VBAT_ADC)
- *   VBUS --[100k]--+--[100k]-- GND
- *                  +-- GPIO (CONFIG_LK_PIN_VBUS)
+ *   VSW --[1M]--+--[1M]-- GND        +100 nF an der Mitte
+ *               +-- ADC (CONFIG_LK_PIN_VBAT_ADC)
+ *   LTC4060 ~ACP  -- GPIO (Pull-up 100k): low = USB-Spannung vorhanden
+ *   LTC4060 ~CHRG -- GPIO (Pull-up 100k): low = lädt
+ *   CHG_DIS       -- GPIO -> 2N7002 -> LTC4060 ~SHDN: high = Laden abbrechen
  *
- * Laden: Konstantstromquelle in Hardware (ca. C/13, inhärent sicher für NiMH),
- * standardmäßig AN (Pull-down am Gate-Treiber). Die Firmware schaltet über
- * CONFIG_LK_PIN_CHG_OFF ab:
- *   - nach berechneter Ladezeit (Restkapazität * 1,4 / Ladestrom), max. LK_CHG_MAX_HOURS
- *   - oder wenn die Spannung unter Ladestrom LK_CHG_MAX_MV erreicht
- * Fällt die Firmware aus, lädt die Hardware mit C/13 weiter. Das verträgt NiMH.
+ * Bei nur 400 mA (ca. C/5) ist die -dV-Erkennung des LTC4060 bei NiMH nicht immer
+ * zuverlässig. Deshalb bricht die Firmware zusätzlich ab, wenn mehr als
+ * 140 % der fehlenden Ladung + 10 % nachgeladen wurden. Der Timer des LTC4060
+ * (5,4 h) und der NTC bleiben als Hardware-Absicherung.
+ *
+ * Akkustand: Die NiMH-Entladekurve ist sehr flach, die Spannung allein taugt nur
+ * grob. Deshalb zählt die Firmware die entnommene bzw. geladene Ladung (Software-
+ * Coulomb-Zähler aus LED-Tastverhältnis, Grundverbrauch und Ladestrom) und
+ * gleicht nur langsam mit der Spannung ab. Am stärksten in den steilen Bereichen
+ * (fast leer / fast voll).
  */
 #include "lk_battery.h"
 
@@ -21,15 +26,18 @@
 #include "esp_adc/adc_cali.h"
 #include "esp_adc/adc_cali_scheme.h"
 #include "esp_adc/adc_oneshot.h"
+#include "esp_attr.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "lk_config.h"
 
 static const char *TAG = "lk_battery";
 
-#define PIN_CHG_OFF      CONFIG_LK_PIN_CHG_OFF
-#define CHARGE_FACTOR    1.4f /* NiMH: 140 % der entnommenen Ladung zurückladen */
-#define MIN_CHARGE_S     1800
+#define CAP_MAH        ((float)CONFIG_LK_BAT_CAPACITY_MAH)
+#define BOOST_EFF      0.85f
+#define CHARGE_EFF     0.80f /* NiMH: ca. 80 % der Ladung landen im Akku */
+#define V_OUT          3.3f
+#define NVS_SAVE_S     1800
 
 static adc_oneshot_unit_handle_t s_adc;
 static adc_channel_t s_ch;
@@ -37,18 +45,20 @@ static adc_cali_handle_t s_cali;
 static bool s_cali_ok;
 static float s_mv_filt;
 static lk_battery_status_t s_last;
-static bool s_have_last;
 static SemaphoreHandle_t s_mtx;
 
-/* Ladezustand */
-static bool s_usb_prev;
-static bool s_chg_active;
-static bool s_chg_done;
-static int64_t s_chg_start_us;
-static uint32_t s_chg_dur_s;
-static uint8_t s_chg_start_pct;
+/* Coulomb-Zähler; überlebt Deep-Sleep im RTC-RAM */
+static RTC_DATA_ATTR float s_mah = -1.0f;
+static int64_t s_last_us;
+static int64_t s_last_save_us;
+static bool s_was_charging;
 
-/* Ruhespannung 2 NiMH-Zellen (mV) -> %. Die Kurve ist sehr flach, daher nur grob. */
+/* Ladesitzung (zusätzliche Abschaltung durch die Firmware) */
+static bool s_chg_session;
+static float s_chg_added_mah;
+static float s_chg_limit_mah;
+
+/* Ruhespannung 2 NiMH-Zellen (mV) -> %. Sehr flach, daher nur grob. */
 static const struct {
     uint16_t mv;
     uint8_t pct;
@@ -74,9 +84,33 @@ static uint8_t mv_to_pct(int mv)
     return 0;
 }
 
-static void chg_enable(bool on)
+static int read_pin_mv(void)
 {
-    gpio_set_level(PIN_CHG_OFF, on ? 0 : 1);
+    int sum = 0, n = 0;
+    for (int i = 0; i < 8; i++) {
+        int raw;
+        if (adc_oneshot_read(s_adc, s_ch, &raw) == ESP_OK) {
+            sum += raw;
+            n++;
+        }
+    }
+    if (n == 0) {
+        return 0;
+    }
+    int raw = sum / n;
+    int mv = 0;
+    if (s_cali_ok) {
+        adc_cali_raw_to_voltage(s_cali, raw, &mv);
+    } else {
+        mv = raw * 3100 / 4095; /* grobe Näherung für 12 dB */
+    }
+    return mv;
+}
+
+static void save_gauge(void)
+{
+    uint16_t v = (uint16_t)(s_mah < 0 ? 0 : s_mah);
+    lk_nvs_set_blob("gauge", &v, sizeof(v));
 }
 
 esp_err_t lk_battery_init(void)
@@ -103,19 +137,39 @@ esp_err_t lk_battery_init(void)
         ESP_LOGW(TAG, "keine ADC-Kalibrierung, Werte ungenau");
     }
 
-    gpio_config_t vbus = {
-        .pin_bit_mask = 1ULL << CONFIG_LK_PIN_VBUS,
+    gpio_config_t in = {
+        .pin_bit_mask = (1ULL << CONFIG_LK_PIN_ACP) | (1ULL << CONFIG_LK_PIN_CHRG),
         .mode = GPIO_MODE_INPUT,
+        .pull_up_en = GPIO_PULLUP_ENABLE, /* zusätzlich zu den externen 100k */
     };
-    ESP_ERROR_CHECK(gpio_config(&vbus));
+    ESP_ERROR_CHECK(gpio_config(&in));
 
-    gpio_config_t chg = {
-        .pin_bit_mask = 1ULL << PIN_CHG_OFF,
+    gpio_config_t dis = {
+        .pin_bit_mask = 1ULL << CONFIG_LK_PIN_CHG_DIS,
         .mode = GPIO_MODE_OUTPUT,
     };
-    ESP_ERROR_CHECK(gpio_config(&chg));
-    chg_enable(true);
-    gpio_sleep_sel_dis(PIN_CHG_OFF);
+    ESP_ERROR_CHECK(gpio_config(&dis));
+    gpio_set_level(CONFIG_LK_PIN_CHG_DIS, 0);
+    gpio_sleep_sel_dis(CONFIG_LK_PIN_CHG_DIS);
+
+    /* Startwert des Zählers: RTC-RAM (nach Deep-Sleep) > NVS > Spannung */
+    int mv = read_pin_mv() * CONFIG_LK_VBAT_DIVIDER_X1000 / 1000;
+    float v_mah = mv_to_pct(mv) / 100.0f * CAP_MAH;
+    if (s_mah < 0) {
+        uint16_t stored;
+        if (lk_nvs_get_blob("gauge", &stored, sizeof(stored)) == ESP_OK) {
+            s_mah = stored;
+            /* Akkus getauscht? Dann der Spannung glauben. */
+            if (s_mah - v_mah > 0.25f * CAP_MAH || v_mah - s_mah > 0.25f * CAP_MAH) {
+                ESP_LOGI(TAG, "gespeicherter Stand passt nicht zur Spannung, nutze Spannung");
+                s_mah = v_mah;
+            }
+        } else {
+            s_mah = v_mah;
+        }
+    }
+    s_last_us = esp_timer_get_time();
+    s_last_save_us = s_last_us;
 
     lk_battery_status_t st;
     lk_battery_update(0.0f, &st);
@@ -123,108 +177,84 @@ esp_err_t lk_battery_init(void)
     return ESP_OK;
 }
 
-static int read_pin_mv(void)
-{
-    int sum = 0, n = 0;
-    for (int i = 0; i < 8; i++) {
-        int raw;
-        if (adc_oneshot_read(s_adc, s_ch, &raw) == ESP_OK) {
-            sum += raw;
-            n++;
-        }
-    }
-    if (n == 0) {
-        return 0;
-    }
-    int raw = sum / n;
-    int mv = 0;
-    if (s_cali_ok) {
-        adc_cali_raw_to_voltage(s_cali, raw, &mv);
-    } else {
-        mv = raw * 3100 / 4095; /* grobe Näherung für 12 dB */
-    }
-    return mv;
-}
-
-/* Ladesteuerung; läuft unter s_mtx. mv_raw = ungefilterte Spannung. */
-static void charge_step(bool usb, int mv_raw)
-{
-    if (usb && !s_usb_prev) {
-        /* Eingesteckt: Ladedauer aus der letzten Ruhemessung berechnen */
-        s_chg_start_pct = s_have_last ? s_last.pct : mv_to_pct(mv_raw);
-        float need_mah = (100 - s_chg_start_pct) / 100.0f * CONFIG_LK_BAT_CAPACITY_MAH * CHARGE_FACTOR;
-        uint32_t dur = (uint32_t)(need_mah / CONFIG_LK_CHG_CURRENT_MA * 3600.0f);
-        uint32_t max_s = CONFIG_LK_CHG_MAX_HOURS * 3600;
-        s_chg_dur_s = dur < MIN_CHARGE_S ? MIN_CHARGE_S : (dur > max_s ? max_s : dur);
-        s_chg_start_us = esp_timer_get_time();
-        s_chg_active = true;
-        s_chg_done = false;
-        chg_enable(true);
-        ESP_LOGI(TAG, "Laden gestartet bei ca. %u %%, Dauer %lu min", s_chg_start_pct,
-                 (unsigned long)(s_chg_dur_s / 60));
-    } else if (!usb && s_usb_prev) {
-        /* Ausgesteckt: Hardware-Standard (an) wiederherstellen, Filter neu starten */
-        s_chg_active = false;
-        s_chg_done = false;
-        chg_enable(true);
-        s_mv_filt = 0.0f;
-        ESP_LOGI(TAG, "USB getrennt");
-    }
-
-    if (usb && s_chg_active) {
-        uint32_t elapsed = (uint32_t)((esp_timer_get_time() - s_chg_start_us) / 1000000);
-        bool timeout = elapsed >= s_chg_dur_s;
-        bool overv = mv_raw >= CONFIG_LK_CHG_MAX_MV;
-        if (timeout || overv) {
-            chg_enable(false);
-            s_chg_active = false;
-            s_chg_done = true;
-            ESP_LOGI(TAG, "Laden beendet (%s)", timeout ? "Zeit" : "Spannung");
-        }
-    }
-    s_usb_prev = usb;
-}
-
 void lk_battery_update(float load, lk_battery_status_t *out)
 {
     int mv = read_pin_mv() * CONFIG_LK_VBAT_DIVIDER_X1000 / 1000;
-    bool usb = gpio_get_level(CONFIG_LK_PIN_VBUS) == 1;
+    bool usb = gpio_get_level(CONFIG_LK_PIN_ACP) == 0;
+    bool charging = usb && gpio_get_level(CONFIG_LK_PIN_CHRG) == 0;
 
     xSemaphoreTake(s_mtx, portMAX_DELAY);
-    charge_step(usb, mv);
+    int64_t now = esp_timer_get_time();
+    float dt_h = (float)(now - s_last_us) / 3.6e9f;
+    s_last_us = now;
 
     if (!usb) {
         mv += (int)(load * CONFIG_LK_VBAT_LOAD_COMP_MV);
     }
-    if (s_mv_filt <= 0.0f) {
-        s_mv_filt = (float)mv;
+    if (s_mv_filt <= 0.0f || usb != s_last.usb) {
+        s_mv_filt = (float)mv; /* Sprung bei USB an/aus */
     } else {
         s_mv_filt += 0.3f * ((float)mv - s_mv_filt);
+    }
+    float v_bat = s_mv_filt > 1500.0f ? s_mv_filt / 1000.0f : 2.4f;
+
+    /* --- Ladesitzung: zusätzliche Abschaltung --- */
+    if (charging && !s_chg_session) {
+        s_chg_session = true;
+        s_chg_added_mah = 0.0f;
+        s_chg_limit_mah = (CAP_MAH - s_mah) * 1.4f + 0.1f * CAP_MAH;
+        ESP_LOGI(TAG, "Laden gestartet, Limit %.0f mAh", s_chg_limit_mah);
+    }
+    if (charging) {
+        s_chg_added_mah += CONFIG_LK_CHG_CURRENT_MA * dt_h;
+        if (s_chg_added_mah > s_chg_limit_mah) {
+            ESP_LOGW(TAG, "Ladelimit erreicht, breche Laden ab");
+            gpio_set_level(CONFIG_LK_PIN_CHG_DIS, 1);
+        }
+    }
+    if (!usb && s_chg_session) {
+        s_chg_session = false;
+        gpio_set_level(CONFIG_LK_PIN_CHG_DIS, 0);
+    }
+
+    /* --- Coulomb-Zähler --- */
+    if (charging) {
+        s_mah += CONFIG_LK_CHG_CURRENT_MA * CHARGE_EFF * dt_h;
+        if (s_mah > 0.99f * CAP_MAH) {
+            s_mah = 0.99f * CAP_MAH; /* 100 % erst, wenn der LTC4060 fertig meldet */
+        }
+    } else if (usb && s_was_charging) {
+        s_mah = CAP_MAH; /* Laden regulär beendet */
+        ESP_LOGI(TAG, "Laden beendet: 100 %%");
+    } else if (!usb) {
+        float i_out = CONFIG_LK_BASE_CURRENT_MA_X10 / 10.0f + load * CONFIG_LK_LED_CURRENT_MA;
+        float i_bat = i_out * V_OUT / (v_bat * BOOST_EFF);
+        s_mah -= i_bat * dt_h;
+
+        /* Langsamer Abgleich mit der Spannung, stärker in den steilen Bereichen */
+        float v_pct = mv_to_pct((int)s_mv_filt);
+        float w = (v_pct < 20.0f || v_pct > 95.0f) ? 0.02f : 0.002f;
+        s_mah += w * (v_pct / 100.0f * CAP_MAH - s_mah);
+    }
+    s_was_charging = charging;
+    if (s_mah < 0) s_mah = 0;
+    if (s_mah > CAP_MAH) s_mah = CAP_MAH;
+
+    if (now - s_last_save_us > (int64_t)NVS_SAVE_S * 1000000) {
+        s_last_save_us = now;
+        save_gauge();
     }
 
     lk_config_t cfg = lk_config_get();
     lk_battery_status_t st = {0};
     st.mv = (uint16_t)s_mv_filt;
+    st.pct = (uint8_t)(s_mah / CAP_MAH * 100.0f + 0.5f);
     st.usb = usb;
-    st.charging = usb && s_chg_active;
-    st.full = usb && s_chg_done;
-
-    if (st.charging) {
-        /* Unter Ladestrom ist die Spannung erhöht: Ladestand aus der Zeit schätzen */
-        uint32_t elapsed = (uint32_t)((esp_timer_get_time() - s_chg_start_us) / 1000000);
-        float added = elapsed * (float)CONFIG_LK_CHG_CURRENT_MA / 3600.0f /
-                      (CONFIG_LK_BAT_CAPACITY_MAH * CHARGE_FACTOR) * 100.0f;
-        int pct = s_chg_start_pct + (int)added;
-        st.pct = (uint8_t)(pct > 99 ? 99 : pct);
-    } else if (st.full) {
-        st.pct = 100;
-    } else {
-        st.pct = mv_to_pct(st.mv);
-    }
+    st.charging = charging;
+    st.full = usb && !charging && st.pct >= 99;
     st.low = !usb && st.mv < cfg.low_mv;
     st.critical = !usb && st.mv < cfg.cutoff_mv;
     s_last = st;
-    s_have_last = true;
     xSemaphoreGive(s_mtx);
 
     if (out) {
@@ -236,5 +266,12 @@ void lk_battery_get(lk_battery_status_t *out)
 {
     xSemaphoreTake(s_mtx, portMAX_DELAY);
     *out = s_last;
+    xSemaphoreGive(s_mtx);
+}
+
+void lk_battery_save(void)
+{
+    xSemaphoreTake(s_mtx, portMAX_DELAY);
+    save_gauge();
     xSemaphoreGive(s_mtx);
 }

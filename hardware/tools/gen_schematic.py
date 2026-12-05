@@ -1,0 +1,181 @@
+"""
+Erzeugt hardware/lichterkette.kicad_sch (KiCad 10).
+
+    python hardware/tools/gen_schematic.py
+    kicad-cli sch erc hardware/lichterkette.kicad_sch
+
+Quellen der Beschaltung:
+- LTC4060: Datenblatt 4060f (Linear Technology), Abschnitte Applications Information,
+  Figure 2 (Full Featured) und Figure 3 (Power Path Control).
+"""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(__file__))
+from kisch import Schematic  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, "..", "lichterkette.kicad_sch")
+
+
+def g(n):
+    """Rasterpunkt (2,54 mm)."""
+    return round(n * 2.54, 4)
+
+
+R0402 = "Resistor_SMD:R_0402_1005Metric"
+R0603 = "Resistor_SMD:R_0603_1608Metric"
+R0805 = "Resistor_SMD:R_0805_2012Metric"
+C0402 = "Capacitor_SMD:C_0402_1005Metric"
+C0603 = "Capacitor_SMD:C_0603_1608Metric"
+C0805 = "Capacitor_SMD:C_0805_2012Metric"
+C1206 = "Capacitor_SMD:C_1206_3216Metric"
+TP = "TestPoint:TestPoint_Pad_D1.0mm"
+WIRE2 = "Connector_Wire:SolderWire-0.1sqmm_1x02_P3.6mm_D0.4mm_OD1mm"
+
+sch = Schematic("lichterkette", "Lichterkette ESP32-C6 / 2x NiMH AA / LTC4060",
+                rev="0.2", date="2026-12-05")
+
+
+def R(ref, val, x, y, a, b, fp=R0402, mpn=""):
+    sch.part(ref, "Device:R", val, x, y, {"1": a, "2": b}, footprint=fp, mpn=mpn)
+
+
+def C(ref, val, x, y, a, b, fp=C0402, mpn=""):
+    sch.part(ref, "Device:C", val, x, y, {"1": a, "2": b}, footprint=fp, mpn=mpn)
+
+
+def PWR(ref, net, x, y):
+    sch.part(ref, "power:PWR_FLAG", "PWR_FLAG", x, y, {"1": net})
+
+
+def TPT(ref, net, x, y):
+    sch.part(ref, "Connector:TestPoint", net, x, y, {"1": net}, footprint=TP)
+
+
+# ======================================================================== USB-C
+sch.text("1  USB-C 5 V (Laden, Versorgung beim Laden, Flashen)", g(6), g(6))
+usb = {p: "GND" for p in ("A1", "A12", "B1", "B12", "SH")}
+usb.update({p: "VBUS" for p in ("A4", "A9", "B4", "B9")})
+usb.update({"A5": "CC1", "B5": "CC2", "A6": "USB_DP", "B6": "USB_DP",
+            "A7": "USB_DN", "B7": "USB_DN", "A8": None, "B8": None})
+sch.part("J1", "Connector:USB_C_Receptacle_USB2.0_16P", "USB-C", g(14), g(20), usb,
+         footprint="Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12", mpn="HRO TYPE-C-31-M-12")
+R("R1", "5.1k", g(30), g(14), "CC1", "GND")
+R("R2", "5.1k", g(36), g(14), "CC2", "GND")
+# Datenblatt: ~1 Ohm in Reihe mit dem Keramik-Eingangskondensator gegen Einschaltspitzen
+R("R3", "1R", g(42), g(12), "VBUS", "VBUS_C", fp=R0603)
+C("C1", "1u", g(42), g(20), "VBUS_C", "GND", fp=C0603)
+R("R4", "100k", g(48), g(14), "VBUS", "GND")  # zieht VBUS ohne USB sicher auf 0 V (Gate Q2)
+PWR("#FLG01", "VBUS", g(54), g(10))
+PWR("#FLG02", "GND", g(54), g(18))
+
+# ======================================================================== Lader LTC4060
+sch.text("2  NiMH-Lader LTC4060: 2 Zellen, 400 mA, -dV + Timer 5,4 h + NTC", g(6), g(36))
+sch.part("U2", "Battery_Management:LTC4060EDHC", "LTC4060EDHC", g(26), g(56), {
+    "1": "CHG_DRIVE", "2": "VCELL", "3": "CHG_SENSE", "4": "CHG_TIMER",
+    "5": "CHG_SHDN_N", "6": "GND",          # PAUSE: interner Pull-up -> fest auf GND
+    "7": "CHG_PROG", "8": "GND",            # ARCT = GND: Auto-Recharge aus
+    "9": "VBUS", "10": "GND",               # SEL0 = VCC, SEL1 = GND: 2 Zellen
+    "11": "CHG_NTC", "12": "GND",           # CHEM = GND: NiMH
+    "13": "ACP_N", "14": "VBUS", "15": "CHRG_N", "16": "GND", "17": "GND",
+}, mpn="Analog Devices LTC4060EDHC#PBF")
+# PNP-Längstransistor: Emitter an SENSE, Basis an DRIVE, Kollektor an den Akku
+sch.part("Q1", "Transistor_BJT:BCP53", "BCP53-16", g(48), g(52),
+         {"1": "CHG_DRIVE", "2": "VCELL", "3": "CHG_SENSE", "4": "VCELL"},
+         mpn="Nexperia BCP53-16 (SOT-223, ca. 1 W Verlust -> Kupferfläche!)")
+R("R5", "3.48k 1%", g(10), g(72), "CHG_PROG", "GND")       # I = 930 * 1,5 V / R = 401 mA
+C("C2", "1n C0G", g(42), g(66), "CHG_TIMER", "GND")        # t = 1,567e6 * 3480 * 1n = 5,45 h
+R("R6", "4.42k 1%", g(4), g(48), "VBUS", "CHG_NTC")        # R_HOT = R_NTC(45 C)
+sch.part("TH1", "Device:Thermistor_NTC", "10k B3435 (am Akku)", g(4), g(60),
+         {"1": "CHG_NTC", "2": "GND"}, footprint=WIRE2, mpn="Murata NXRT15XH103FA1B040 (bedrahtet)")
+C("C3", "10u", g(54), g(64), "VCELL", "GND", fp=C0805)    # C_BAT gegen Kontaktprellen
+R("R7", "100k", g(34), g(76), "VBUS", "CHG_SHDN_N")
+sch.part("Q3", "Transistor_FET:2N7002", "2N7002", g(44), g(80),
+         {"1": "CHG_DIS", "2": "GND", "3": "CHG_SHDN_N"})
+R("R8", "100k", g(36), g(86), "CHG_DIS", "GND")            # ohne ESP: Laden aktiv
+
+# ======================================================================== Akku + Power-Path
+sch.text("3  Akku 2x NiMH AA + Power-Path (USB versorgt die Last beim Laden)", g(6), g(96))
+sch.part("J2", "Connector_Generic:Conn_01x02", "Akku (+ / -)", g(12), g(106),
+         {"1": "BAT_RAW", "2": "GND"}, footprint=WIRE2)
+sch.part("F1", "Device:Polyfuse", "1.1A hold", g(18), g(112), {"1": "BAT_RAW", "2": "VCELL"},
+         footprint="Fuse:Fuse_1206_3216Metric", mpn="Bourns MF-MSMF110-2")
+# P-FET: ohne USB leitend (Gate = VBUS = 0 V), mit USB gesperrt; Body-Diode Akku -> Last
+sch.part("Q2", "Transistor_FET:AO3401A", "AO3401A", g(30), g(108),
+         {"1": "VBUS", "2": "VPATH", "3": "VCELL"})
+sch.part("D1", "Device:D_Schottky", "B5819W", g(30), g(120), {"1": "VPATH", "2": "VBUS"},
+         footprint="Diode_SMD:D_SOD-123", mpn="B5819W")
+sch.part("SW1", "Switch:SW_SPDT", "Hauptschalter", g(44), g(110),
+         {"1": "VSYS", "2": "VPATH", "3": None},
+         footprint="Button_Switch_SMD:SW_SPDT_PCM12", mpn="C&K PCM12SMTR")
+R("R9", "1M", g(54), g(108), "VCELL", "VBAT_SENSE")
+R("R10", "1M", g(54), g(118), "VBAT_SENSE", "GND")
+C("C4", "100n", g(60), g(118), "VBAT_SENSE", "GND")
+PWR("#FLG03", "VSYS", g(50), g(104))
+
+# ======================================================================== Buck-Boost 3,3 V
+sch.text("4  Buck-Boost 1,8-5,5 V -> 3,3 V (Akku 2,0-2,9 V oder USB 4,6 V)", g(72), g(6))
+C("C5", "10u", g(74), g(20), "VSYS", "GND", fp=C0603)
+C("C6", "100n", g(80), g(24), "VSYS", "GND")
+sch.part("U3", "Regulator_Switching:TPS63001", "TPS63001", g(98), g(20), {
+    "1": "+3V3", "2": "BB_L2", "3": "GND", "4": "BB_L1", "5": "VSYS", "6": "VSYS",
+    "7": "GND", "8": "VSYS", "9": "GND", "10": "+3V3", "11": "GND",
+}, mpn="TI TPS63001DRCR")
+sch.part("L1", "Device:L", "1.5u", g(84), g(34), {"1": "BB_L1", "2": "BB_L2"},
+         footprint="Inductor_SMD:L_1008_2520Metric", mpn="Murata DFE252012F-1R5M (Isat 3,1 A)")
+C("C7", "22u", g(112), g(20), "+3V3", "GND", fp=C0805)
+C("C8", "22u", g(118), g(20), "+3V3", "GND", fp=C0805)
+C("C9", "47u", g(124), g(20), "+3V3", "GND", fp=C1206)
+
+# ======================================================================== ESP32-C6
+sch.text("5  ESP32-C6-MINI-1U (Footprint vor dem Layout auf -1U tauschen)", g(72), g(44))
+esp = {p: "GND" for p in ("1", "2", "11", "14") + tuple(str(n) for n in range(36, 54))}
+esp.update({
+    "3": "+3V3", "8": "EN",
+    "12": "VBAT_SENSE",   # IO0  ADC1_CH0
+    "13": "ACP_N",        # IO1  USB da (LTC4060 ~ACP), LP-GPIO -> Deep-Sleep-Wakeup
+    "5": "CHRG_N",        # IO2  lädt (LTC4060 ~CHRG)
+    "6": "BTN",           # IO3  Taster (LP-GPIO)
+    "9": "CHG_DIS",       # IO4  Laden abbrechen (Sicherheitsabschaltung)
+    "10": None, "15": None, "16": None,  # IO5-IO7 frei
+    "22": "IO8",          # Strapping: Pull-up
+    "23": "BOOT",         # IO9  Strapping: Testpad nach GND
+    "17": "USB_DN", "18": "USB_DP",      # IO12, IO13
+    "19": None, "20": None, "24": None, "25": None, "26": None,
+    "27": "DRV_IN1", "28": "DRV_IN2", "29": "DRV_NSLEEP",  # IO21-IO23
+    "30": "RXD0", "31": "TXD0",
+    "4": None, "7": None, "21": None, "32": None, "33": None, "34": None, "35": None,
+})
+sch.part("U1", "RF_Module:ESP32-C6-MINI-1", "ESP32-C6-MINI-1U-N4", g(92), g(70), esp,
+         mpn="Espressif ESP32-C6-MINI-1U-N4")
+C("C10", "10u", g(114), g(56), "+3V3", "GND", fp=C0603)
+C("C11", "100n", g(120), g(56), "+3V3", "GND")
+R("R11", "10k", g(114), g(70), "+3V3", "EN")
+C("C12", "1u", g(120), g(70), "EN", "GND")
+R("R12", "10k", g(114), g(84), "+3V3", "IO8")
+R("R13", "100k", g(126), g(56), "+3V3", "ACP_N")
+R("R14", "100k", g(132), g(56), "+3V3", "CHRG_N")
+
+# ======================================================================== LED-Treiber
+sch.text("6  LED-Treiber DRV8837 (einfache + antiparallele Ketten)", g(150), g(6))
+sch.part("U4", "Driver_Motor:DRV8837", "DRV8837", g(160), g(22),
+         {"1": "+3V3", "2": "OUT1", "3": "LED_B", "4": "GND", "5": "DRV_IN2", "6": "DRV_IN1",
+          "7": "DRV_NSLEEP", "8": "+3V3", "9": "GND"}, mpn="TI DRV8837DSGR")
+R("R15", "100k", g(148), g(34), "DRV_NSLEEP", "GND")
+C("C13", "10u", g(172), g(36), "+3V3", "GND", fp=C0603)
+C("C14", "100n", g(178), g(36), "+3V3", "GND")
+R("R16", "10R (nach Messung)", g(178), g(20), "OUT1", "LED_A", fp=R0805)
+sch.part("J3", "Connector_Generic:Conn_01x02", "LED-Kette", g(192), g(22),
+         {"1": "LED_A", "2": "LED_B"}, footprint=WIRE2)
+
+# ======================================================================== Taster + Testpunkte
+sch.text("7  Taster + Testpunkte", g(150), g(50))
+sch.part("SW2", "Switch:SW_Push", "Taster", g(158), g(58), {"1": "BTN", "2": "GND"},
+         footprint="Button_Switch_SMD:SW_SPST_TL3342", mpn="E-Switch TL3342")
+C("C15", "100n", g(168), g(60), "BTN", "GND")
+for i, net in enumerate(("+3V3", "GND", "EN", "BOOT", "TXD0", "RXD0", "VCELL", "VBUS")):
+    TPT("TP%d" % (i + 1), net, g(150 + 7 * i), g(74))
+
+sch.save(OUT)
+print("geschrieben:", os.path.normpath(OUT), "-", len(sch.parts), "Bauteile")

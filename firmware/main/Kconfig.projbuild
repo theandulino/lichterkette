@@ -16,12 +16,15 @@ menu "Lichterkette"
         config LK_PIN_VBAT_ADC
             int "Akkuspannung über Teiler (ADC1, GPIO0-6)"
             default 0
-        config LK_PIN_VBUS
-            int "USB-Erkennung über Teiler (LP-GPIO 0-7, weckt aus Deep-Sleep)"
+        config LK_PIN_ACP
+            int "LTC4060 ~ACP: USB vorhanden (aktiv low, LP-GPIO 0-7, weckt aus Deep-Sleep)"
             default 1
-        config LK_PIN_CHG_OFF
-            int "Laden aus (high = aus; extern Pull-down = Laden an)"
+        config LK_PIN_CHRG
+            int "LTC4060 ~CHRG: lädt (aktiv low)"
             default 2
+        config LK_PIN_CHG_DIS
+            int "Laden abbrechen (high = LTC4060 ~SHDN low über 2N7002)"
+            default 4
     endmenu
 
     menu "Akku (2x NiMH AA in Reihe)"
@@ -29,14 +32,14 @@ menu "Lichterkette"
             int "Kapazität einer Zelle (mAh)"
             default 2000
         config LK_CHG_CURRENT_MA
-            int "Ladestrom der Hardware-Konstantstromquelle (mA)"
-            default 150
-        config LK_CHG_MAX_MV
-            int "Laden beenden ab dieser Spannung unter Ladestrom (mV, 2 Zellen)"
-            default 3000
-        config LK_CHG_MAX_HOURS
-            int "Maximale Ladezeit (h)"
-            default 16
+            int "Schnellladestrom des LTC4060 (mA, für die %-Schätzung)"
+            default 400
+        config LK_LED_CURRENT_MA
+            int "Strom der LED-Kette bei 100 % an 3,3 V (mA, messen!)"
+            default 40
+        config LK_BASE_CURRENT_MA_X10
+            int "Mittlerer Grundverbrauch ESP an 3,3 V in 0,1 mA (Light-Sleep + WLAN)"
+            default 40
     endmenu
 
     config LK_VBAT_DIVIDER_X1000
