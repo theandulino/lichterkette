@@ -11,6 +11,29 @@ python hardware/tools/gen_schematic.py
 & "C:\Program Files\KiCad\10.0\bin\kicad-cli.exe" sch erc hardware/lichterkette.kicad_sch
 ```
 
+## Platzierungsstudie (25 × 15 mm, 4 Lagen, beidseitig)
+
+[`lichterkette.kicad_pcb`](lichterkette.kicad_pcb) wird von [`tools/gen_pcb.py`](tools/gen_pcb.py) erzeugt:
+Umriss, 4 Lagen, JLCPCB-taugliche Regeln, alle Footprints mit Netzen, **automatisch gepackt, nicht geroutet**.
+
+```powershell
+& "C:\Program Files\KiCad.0in\python.exe" hardware/tools/gen_pcb.py 0.3   # Abstand zwischen Courtyards in mm
+```
+
+| Abstand zwischen Bauteilen | 0402 + 2-mm-Pads | **0201 + 1,5-mm-Pads** |
+|---|---|---|
+| 0 mm | passt | passt |
+| 0,2 mm | 6 Teile passen nicht | passt |
+| 0,3 mm | 12 Teile passen nicht | **passt (oben 82 %, unten 74 %)**, DRC ohne Verstöße |
+
+| Oberseite | Unterseite |
+|---|---|
+| ![oben](preview/pcb_top.png) | ![unten](preview/pcb_bottom.png) |
+
+Das ist ein **Machbarkeitsnachweis**, kein fertiges Layout: Die Bauteile sind nach Größe gepackt, nicht nach
+Funktion gruppiert. Für das echte Layout muss u. a. die Spule direkt an den TPS63001, der PNP mit Kupferfläche
+weg von den Akkus, und der Taster an die Stelle der Gehäuseöffnung.
+
 ## Blockschaltbild
 
 ```
@@ -32,6 +55,7 @@ VCELL ─► 1M/1M ─► IO0 (ADC)
 
 | Block | Bauteil | Warum |
 |---|---|---|
+| Passive | 0201 (außer Leistungsteile) | Ohne 0201 passt die Platine nicht mit Luft fürs Routing |
 | Lader | **LTC4060EDHC** (DFN-16) | NiMH-Lader mit −ΔV, Timer, NTC, Statusausgängen; läuft ohne Firmware |
 | Ladestrom | **250 mA** (R_PROG 5,62 kΩ) | Datenblatt: brauchbar ab ca. 200 mA. Weniger Strom = weniger Wärme auf 25 × 15 mm |
 | Timer | 1 nF → **8,8 h** | `t = 1,567e6 · R_PROG · C`; reicht für 2000 mAh von leer (≈ 2,4 Ah bei 250 mA) |
@@ -54,8 +78,9 @@ VCELL ─► 1M/1M ─► IO0 (ADC)
 - **Platz:** Die Courtyards aller Bauteile belegen ca. **78 %** beider Seiten (590 von 750 mm²). Üblich
   sind 60–70 %. Das ist nur mit 4 Lagen, 0402 und sehr dichtem Layout machbar. Ob es wirklich passt,
   zeigt erst die Platzierung.
-- **ESP32-C6-MINI-1U:** In KiCad gibt es nur den Footprint der MINI-1 (mit Antenne). Die Pinbelegung ist gleich.
-  Den Footprint vor dem Layout gegen den -1U aus der Espressif-KiCad-Bibliothek tauschen.
+- **ESP32-C6-MINI-1U:** Footprint `lichterkette:ESP32-C6-MINI-1U` ist aus dem KiCad-MINI-1 abgeleitet
+  (gleiche Pads, Körper 13,2 × 12,5 mm, ohne Antennen-Sperrflächen; `tools/make_fp_1u.py`).
+  Vor der Bestellung mit dem Espressif-Datenblatt gegenprüfen.
 - **R16 (LED-Vorwiderstand):** erst nach Messung der Kette festlegen: `R = (3,3 V − Vf) / I_soll`.
 - **R6 (R_HOT)** direkt am VCC-Pin des LTC4060 anschließen (Kelvin), so verlangt es das Datenblatt.
 

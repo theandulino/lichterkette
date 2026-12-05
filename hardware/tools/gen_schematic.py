@@ -24,9 +24,11 @@ def g(n):
 
 
 R0402 = "Resistor_SMD:R_0402_1005Metric"
+R0201 = "Resistor_SMD:R_0201_0603Metric"
 R0603 = "Resistor_SMD:R_0603_1608Metric"
 R0805 = "Resistor_SMD:R_0805_2012Metric"
 C0402 = "Capacitor_SMD:C_0402_1005Metric"
+C0201 = "Capacitor_SMD:C_0201_0603Metric"
 C0603 = "Capacitor_SMD:C_0603_1608Metric"
 C0805 = "Capacitor_SMD:C_0805_2012Metric"
 C1206 = "Capacitor_SMD:C_1206_3216Metric"
@@ -37,11 +39,11 @@ sch = Schematic("lichterkette", "Lichterkette ESP32-C6 / 2x NiMH AA / LTC4060",
                 rev="0.2", date="2026-12-05")
 
 
-def R(ref, val, x, y, a, b, fp=R0402, mpn=""):
+def R(ref, val, x, y, a, b, fp=R0201, mpn=""):
     sch.part(ref, "Device:R", val, x, y, {"1": a, "2": b}, footprint=fp, mpn=mpn)
 
 
-def C(ref, val, x, y, a, b, fp=C0402, mpn=""):
+def C(ref, val, x, y, a, b, fp=C0201, mpn=""):
     sch.part(ref, "Device:C", val, x, y, {"1": a, "2": b}, footprint=fp, mpn=mpn)
 
 
@@ -96,7 +98,7 @@ R("R8", "100k", g(36), g(86), "CHG_DIS", "GND")            # ohne ESP: Laden akt
 
 # ======================================================================== Akku + Power-Path
 sch.text("3  Akku 2x NiMH AA + Power-Path (USB versorgt die Last beim Laden). Aus = Soft-Off", g(6), g(96))
-PAD = "TestPoint:TestPoint_Pad_2.0x2.0mm"
+PAD = "TestPoint:TestPoint_Pad_1.5x1.5mm"
 sch.part("TP9", "Connector:TestPoint", "Akku +", g(10), g(106), {"1": "BAT_RAW"}, footprint=PAD)
 sch.part("TP10", "Connector:TestPoint", "Akku -", g(16), g(106), {"1": "GND"}, footprint=PAD)
 sch.part("TP11", "Connector:TestPoint", "NTC", g(10), g(124), {"1": "CHG_NTC"}, footprint=PAD)
@@ -120,14 +122,14 @@ C("C6", "100n", g(80), g(24), "VSYS", "GND")
 sch.part("U3", "Regulator_Switching:TPS63001", "TPS63001", g(98), g(20), {
     "1": "+3V3", "2": "BB_L2", "3": "GND", "4": "BB_L1", "5": "VSYS", "6": "VSYS",
     "7": "GND", "8": "VSYS", "9": "GND", "10": "+3V3", "11": "GND",
-}, mpn="TI TPS63001DRCR")
+}, footprint="Package_SON:Texas_DRC0010J", mpn="TI TPS63001DRCR")  # Wärme-Vias erst im Layout
 sch.part("L1", "Device:L", "1.5u", g(84), g(34), {"1": "BB_L1", "2": "BB_L2"},
          footprint="Inductor_SMD:L_1008_2520Metric", mpn="Murata DFE252012F-1R5M (Isat 3,1 A)")
 C("C7", "22u", g(112), g(20), "+3V3", "GND", fp=C0805)
 C("C8", "22u", g(118), g(20), "+3V3", "GND", fp=C0805)
 
 # ======================================================================== ESP32-C6
-sch.text("5  ESP32-C6-MINI-1U (Footprint vor dem Layout auf -1U tauschen)", g(72), g(44))
+sch.text("5  ESP32-C6-MINI-1U (externe Antenne, U.FL am Modul)", g(72), g(44))
 esp = {p: "GND" for p in ("1", "2", "11", "14") + tuple(str(n) for n in range(36, 54))}
 esp.update({
     "3": "+3V3", "8": "EN",
@@ -146,7 +148,7 @@ esp.update({
     "4": None, "7": None, "21": None, "32": None, "33": None, "34": None, "35": None,
 })
 sch.part("U1", "RF_Module:ESP32-C6-MINI-1", "ESP32-C6-MINI-1U-N4", g(92), g(70), esp,
-         mpn="Espressif ESP32-C6-MINI-1U-N4")
+         footprint="lichterkette:ESP32-C6-MINI-1U", mpn="Espressif ESP32-C6-MINI-1U-N4")
 C("C10", "10u", g(114), g(56), "+3V3", "GND", fp=C0603)
 C("C11", "100n", g(120), g(56), "+3V3", "GND")
 R("R11", "10k", g(114), g(70), "+3V3", "EN")
