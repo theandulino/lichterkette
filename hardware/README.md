@@ -17,7 +17,7 @@ python hardware/tools/gen_schematic.py
 Umriss, 4 Lagen, JLCPCB-taugliche Regeln, alle Footprints mit Netzen, **automatisch gepackt, nicht geroutet**.
 
 ```powershell
-& "C:\Program Files\KiCad.0in\python.exe" hardware/tools/gen_pcb.py 0.3   # Abstand zwischen Courtyards in mm
+& "C:\Program Files\KiCad\10.0\bin\python.exe" hardware/tools/gen_pcb.py 0.3   # Abstand zwischen Courtyards in mm
 ```
 
 | Abstand zwischen Bauteilen | 0402 + 2-mm-Pads | **0201 + 1,5-mm-Pads** |
