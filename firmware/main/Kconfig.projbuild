@@ -1,0 +1,73 @@
+menu "Lichterkette"
+
+    menu "Pins"
+        config LK_PIN_DRV_IN1
+            int "DRV8837 IN1 (PWM Hälfte A)"
+            default 21
+        config LK_PIN_DRV_IN2
+            int "DRV8837 IN2 (PWM Hälfte B)"
+            default 22
+        config LK_PIN_DRV_NSLEEP
+            int "DRV8837 nSLEEP (extern Pull-Down!)"
+            default 23
+        config LK_PIN_BUTTON
+            int "Taster (aktiv low, LP-GPIO 0-7)"
+            default 3
+        config LK_PIN_VBAT_ADC
+            int "Akkuspannung über Teiler (ADC1, GPIO0-6)"
+            default 0
+        config LK_PIN_VBUS
+            int "USB-Erkennung über Teiler (LP-GPIO 0-7, weckt aus Deep-Sleep)"
+            default 1
+        config LK_PIN_CHG_OFF
+            int "Laden aus (high = aus; extern Pull-down = Laden an)"
+            default 2
+    endmenu
+
+    menu "Akku (2x NiMH AA in Reihe)"
+        config LK_BAT_CAPACITY_MAH
+            int "Kapazität einer Zelle (mAh)"
+            default 2000
+        config LK_CHG_CURRENT_MA
+            int "Ladestrom der Hardware-Konstantstromquelle (mA)"
+            default 150
+        config LK_CHG_MAX_MV
+            int "Laden beenden ab dieser Spannung unter Ladestrom (mV, 2 Zellen)"
+            default 3000
+        config LK_CHG_MAX_HOURS
+            int "Maximale Ladezeit (h)"
+            default 16
+    endmenu
+
+    config LK_VBAT_DIVIDER_X1000
+        int "Teilerverhältnis Akku x1000 (1M/1M = 2000)"
+        default 2000
+
+    config LK_VBAT_LOAD_COMP_MV
+        int "Spannungseinbruch bei 100 % LED-Last (mV)"
+        default 40
+        help
+            Wird zur gemessenen Spannung addiert (skaliert mit dem LED-Tastverhältnis),
+            damit der Akkustand unter Last nicht zu niedrig angezeigt wird.
+
+    config LK_PWM_FREQ_HZ
+        int "PWM-Frequenz (Hz)"
+        default 2000
+
+    config LK_PROV_POP
+        string "Proof of Possession für die BLE-Einrichtung"
+        default "lichterkette"
+
+    config LK_AUTH_ALLOW_UNPAIRED
+        bool "Unsignierte Anfragen erlauben, solange nicht gekoppelt"
+        default y
+
+    config LK_DEV_WIFI_SSID
+        string "Entwicklung: feste WLAN-SSID (leer = BLE-Einrichtung)"
+        default ""
+
+    config LK_DEV_WIFI_PASS
+        string "Entwicklung: festes WLAN-Passwort"
+        default ""
+
+endmenu

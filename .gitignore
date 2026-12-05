@@ -1,0 +1,15 @@
+# ESP-IDF
+firmware/build/
+firmware/sdkconfig
+firmware/sdkconfig.old
+firmware/managed_components/
+
+# Flutter (später)
+app/build/
+app/.dart_tool/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
