@@ -25,8 +25,13 @@ Voraussetzung: [ESP-IDF v5.5](https://docs.espressif.com/projects/esp-idf/en/v5.
 cd firmware
 idf.py set-target esp32c6
 idf.py menuconfig     # Lichterkette -> Pins, Akku; zum Testen ggf. feste WLAN-Daten
-idf.py build flash monitor
+idf.py build
+idf.py -p COM5 flash monitor   # USB-UART-Adapter (3,3 V) an die Pads TXD0/RXD0/GND/3V3
 ```
+
+Die Platine hat eine reine Lade-USB-C-Buchse ohne Datenleitungen (Platz). Das **erste** Flashen
+läuft über die UART-Pads: BOOT auf GND halten und dabei EN kurz auf GND ziehen (Reset).
+Alle weiteren Updates laufen per WLAN (`POST /api/v1/ota`).
 
 Zum Entwickeln reicht ein **ESP32-C6-DevKitC-1** oder **Seeed XIAO ESP32-C6**. Die Pins
 lassen sich unter `menuconfig → Lichterkette → Pins` anpassen.
@@ -50,6 +55,7 @@ Sobald eine Kette gekoppelt ist, müssen alle `POST`/`PUT`-Anfragen signiert sei
 |---|---|
 | Kurz | An/Aus |
 | Doppelklick | Akkustand (1–5× Blinken) |
+| Dreifachklick | Kopplungsfenster 5 min |
 | 1–3 s | Nächster Effekt |
-| 3–10 s | Kopplungsfenster 5 min |
+| 3–10 s | Aus (Deep-Sleep, ersetzt den Schiebeschalter); kurzer Druck schaltet wieder ein |
 | ≥ 10 s | Werksreset |

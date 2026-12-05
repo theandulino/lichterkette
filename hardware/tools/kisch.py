@@ -85,7 +85,11 @@ class SymbolLib:
             return blk
         parent = self.flat(m.group(1))
         pname = re.match(r'\(symbol "([^"]+)"', parent).group(1)
+        def key(prop):
+            return re.match(r'\(property "([^"]*)"', prop).group(1)
+
         d_props = [c for c in _children(blk) if c.startswith("(property")]
+        d_keys = {key(c) for c in d_props}
         p_children = _children(parent)
         head = '(symbol "%s"' % name
         parts = []
@@ -95,6 +99,9 @@ class SymbolLib:
                 if not props_done:
                     parts.extend(d_props)
                     props_done = True
+                # Eigenschaften des Elternsymbols behalten, die das abgeleitete nicht setzt
+                if key(c) not in d_keys:
+                    parts.append(c)
                 continue
             if c.startswith('(symbol "%s_' % pname):
                 c = c.replace('(symbol "%s_' % pname, '(symbol "%s_' % name, 1)
@@ -165,7 +172,7 @@ class Schematic:
             '(text "%s" (exclude_from_sim no) (at %s %s 0) (effects (font (size %s %s) (bold yes)) (justify left bottom)) (uuid "%s"))'
             % (s, self._fmt(x), self._fmt(y), size, size, _uid()))
 
-    def part(self, ref, lib_id, value, x, y, nets, footprint="", datasheet="", mpn="", dnp=False):
+    def part(self, ref, lib_id, value, x, y, nets, footprint="", datasheet="", mpn="", dnp=False, on_board=True):
         """
         nets: dict pin_number -> net name | None (= no_connect)
         Alle Pins müssen zugeordnet sein (Prüfung).
@@ -192,8 +199,9 @@ class Schematic:
             props.append(self._prop("MPN", mpn, x, y, hide=True))
         pins = " ".join('(pin "%s" (uuid "%s"))' % (n, _uid()) for n in ls.pins)
         self.items.append(
-            '(symbol (lib_id "%s") (at %s %s 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp %s) (uuid "%s")\n  %s\n  %s\n  (instances (project "%s" (path "/%s" (reference "%s") (unit 1)))))'
-            % (lib_id, self._fmt(x), self._fmt(y), "yes" if dnp else "no", _uid(),
+            '(symbol (lib_id "%s") (at %s %s 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board %s) (dnp %s) (uuid "%s")\n  %s\n  %s\n  (instances (project "%s" (path "/%s" (reference "%s") (unit 1)))))'
+            % (lib_id, self._fmt(x), self._fmt(y), "yes" if on_board else "no",
+               "yes" if dnp else "no", _uid(),
                "\n  ".join(props), pins, self.project, self.uuid, ref))
 
         for num, net in nets.items():

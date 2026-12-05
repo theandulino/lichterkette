@@ -28,6 +28,8 @@ static const char *TAG = "main";
 #define CRITICAL_COUNT       3
 #define LOW_LIMIT            0.3f
 
+static void soft_off(void);
+
 static void on_button(lk_btn_event_t ev)
 {
     lk_led_state_t st;
@@ -64,9 +66,13 @@ static void on_button(lk_btn_event_t ev)
         break;
     }
 
-    case LK_BTN_HOLD3:
+    case LK_BTN_TRIPLE:
         lk_auth_open_pairing(300);
         lk_led_identify();
+        break;
+
+    case LK_BTN_HOLD3:
+        soft_off();
         break;
 
     case LK_BTN_HOLD10:
@@ -77,18 +83,35 @@ static void on_button(lk_btn_event_t ev)
     }
 }
 
-static void enter_cutoff_sleep(void)
+/*
+ * Deep-Sleep (ca. 60 µA inkl. Buck-Boost). Ersetzt den Hauptschalter.
+ * wake_mask: LP-GPIOs, die low werden müssen, um aufzuwecken.
+ * nSLEEP des DRV8837 hat einen externen Pull-down, CHG_DIS ebenso (Laden bleibt möglich).
+ */
+static void deep_sleep(uint64_t wake_mask)
 {
-    ESP_LOGW(TAG, "Akku leer: Deep-Sleep bis USB eingesteckt wird");
     lk_led_state_t st;
     lk_led_get(&st);
     st.on = false;
     lk_led_set(&st, 0);
     lk_battery_save();
     vTaskDelay(pdMS_TO_TICKS(200));
-    /* Aufwachen nur über USB (LTC4060 ~ACP geht low). nSLEEP des DRV8837 hat einen externen Pull-down. */
-    esp_sleep_enable_ext1_wakeup_io(1ULL << CONFIG_LK_PIN_ACP, ESP_EXT1_WAKEUP_ANY_LOW);
+    esp_sleep_enable_ext1_wakeup_io(wake_mask, ESP_EXT1_WAKEUP_ANY_LOW);
     esp_deep_sleep_start();
+}
+
+static void soft_off(void)
+{
+    ESP_LOGI(TAG, "Aus (Deep-Sleep), Taster weckt auf");
+    lk_led_show_level(1);
+    vTaskDelay(pdMS_TO_TICKS(900));
+    deep_sleep(1ULL << CONFIG_LK_PIN_BUTTON);
+}
+
+static void enter_cutoff_sleep(void)
+{
+    ESP_LOGW(TAG, "Akku leer: Deep-Sleep bis USB eingesteckt wird");
+    deep_sleep(1ULL << CONFIG_LK_PIN_ACP);
 }
 
 static void supervisor_task(void *arg)
@@ -135,6 +158,15 @@ void app_main(void)
     ESP_ERROR_CHECK(lk_timers_init());
     ESP_ERROR_CHECK(lk_net_start());
     ESP_ERROR_CHECK(lk_api_start());
+
+    /* Mit dem Taster aus "Aus" geweckt: Kette direkt einschalten */
+    if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_EXT1 &&
+        (esp_sleep_get_ext1_wakeup_status() & (1ULL << CONFIG_LK_PIN_BUTTON))) {
+        lk_led_state_t st;
+        lk_led_get(&st);
+        st.on = true;
+        lk_led_set(&st, 600);
+    }
 
     xTaskCreate(supervisor_task, "lk_super", 3072, NULL, 3, NULL);
     ESP_LOGI(TAG, "Lichterkette %s gestartet", lk_device_id());

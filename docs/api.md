@@ -72,7 +72,7 @@ Koppeln ist nur möglich, wenn
 - die Kette **noch keinen Schlüssel** hat, **oder**
 - das **Kopplungsfenster offen** ist:
   - 10 Minuten lang nach der WLAN-Einrichtung per Bluetooth,
-  - 5 Minuten lang, nachdem der Taster 3–10 s gedrückt wurde (die Kette blinkt 3×).
+  - 5 Minuten lang nach einem Dreifachklick auf den Taster (die Kette blinkt 3×).
 
 Bei einem Werksreset (Taster ≥ 10 s) werden die WLAN-Daten **und** der Schlüssel gelöscht.
 
@@ -295,6 +295,7 @@ Ablauf in der App:
 |---|---|
 | Kurz | An/Aus |
 | Doppelklick | Akkustand: 1–5× Blinken (je 20 %) |
+| Dreifachklick | Kopplungsfenster 5 min öffnen (blinkt 3×) |
 | 1–3 s | Nächster Effekt |
-| 3–10 s | Kopplungsfenster 5 min öffnen (blinkt 3×) |
+| 3–10 s | Aus (Deep-Sleep); ein Tastendruck schaltet wieder ein |
 | ≥ 10 s | Werksreset (WLAN + Schlüssel) |

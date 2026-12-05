@@ -1,7 +1,7 @@
-# Hardware (Stand v0.2)
+# Hardware (Stand v0.3, Variante A: LTC4060 schlank, 25 × 15 mm beidseitig)
 
-Die Platine (Ziel 25 × 15 mm) sitzt im Elektronikfach des originalen Batteriekastens.
-Die **2× NiMH-AA-Akkus bleiben im Originalfach**.
+Die Platine (**max. 25 × 15 mm, beidseitig bestückt**) sitzt im Elektronikfach des originalen
+Batteriekastens. Die **2× NiMH-AA-Akkus bleiben im Originalfach**.
 
 - **Schaltplan:** [`lichterkette.kicad_sch`](lichterkette.kicad_sch) (KiCad 10), Vorschau: [`lichterkette.svg`](lichterkette.svg)
 - **Erzeugt von:** [`tools/gen_schematic.py`](tools/gen_schematic.py). Änderungen bitte dort machen und neu erzeugen:
@@ -14,18 +14,18 @@ python hardware/tools/gen_schematic.py
 ## Blockschaltbild
 
 ```
-USB-C 5V ─┬─► LTC4060 VCC ─► SENSE ─► PNP BCP53 (E) ──(C)──► VCELL (Akku +, über PTC)
+USB-C 5V ─┬─► LTC4060 VCC ─► SENSE ─► PNP BCX53 (E) ──(C)──► VCELL (Akku +, über PTC)
           │       DRIVE ───────────► PNP (B)                    │
           │       ~ACP ──► IO1   ~CHRG ──► IO2   ~SHDN ◄── 2N7002 ◄── IO4 (CHG_DIS)
           │       NTC ◄── 10k-NTC am Akku
           │
           └─► Schottky B5819W ─┐
-                               ├─► VPATH ─► Hauptschalter ─► VSYS ─► TPS63001 Buck-Boost ─► +3V3
+                               ├─► VSYS ─► TPS63001 Buck-Boost ─► +3V3   (kein Schalter: Soft-Off)
 VCELL ─► P-FET AO3401A ────────┘   (Gate = VBUS: mit USB aus, ohne USB an)
 VCELL ─► 1M/1M ─► IO0 (ADC)
 
 +3V3 ─► ESP32-C6-MINI-1U ─► IO21/22/23 ─► DRV8837 ─► R ─► LED-Kette
-                          └► IO3 Taster, IO12/13 USB (Flashen)
+                          └► IO3 Taster, UART-Pads (Flashen), danach OTA
 ```
 
 ## Entscheidungen
@@ -33,9 +33,13 @@ VCELL ─► 1M/1M ─► IO0 (ADC)
 | Block | Bauteil | Warum |
 |---|---|---|
 | Lader | **LTC4060EDHC** (DFN-16) | NiMH-Lader mit −ΔV, Timer, NTC, Statusausgängen; läuft ohne Firmware |
-| Ladestrom | **400 mA** (R_PROG 3,48 kΩ) | Datenblatt: brauchbar ab ca. 200 mA, spezifiziert bei 400 mA. Mehr geht wegen der Wärme nicht |
-| Timer | 1 nF → **5,4 h** | `t = 1,567e6 · R_PROG · C`; reicht für 2000 mAh von leer (≈ 2,4 Ah bei 400 mA) |
-| Längstransistor | BCP53-16 (SOT-223) | Verlust bis ca. **1 W** (`I · (VBUS − VBAT)`), β ≥ 25 reicht (DRIVE ≥ 40 mA) |
+| Ladestrom | **250 mA** (R_PROG 5,62 kΩ) | Datenblatt: brauchbar ab ca. 200 mA. Weniger Strom = weniger Wärme auf 25 × 15 mm |
+| Timer | 1 nF → **8,8 h** | `t = 1,567e6 · R_PROG · C`; reicht für 2000 mAh von leer (≈ 2,4 Ah bei 250 mA) |
+| Längstransistor | BCX53-16 (SOT-89) | Verlust typ. 0,65 W, max. 0,86 W (`I · (VBUS − VBAT)`). Braucht Kupferfläche am Kollektor |
+| Ein/Aus | Soft-Off per Taster | Spart den Schiebeschalter (≈ 50 mm²). Aus = Deep-Sleep, ca. 60 µA → Akku hält Jahre |
+| USB-C | GCT USB4135, 6 Pin, reines SMD | Spart ≈ 100 mm² (keine Durchsteckstifte). Nur Laden, keine Datenleitungen |
+| Flashen | UART-Pads (Pogo-Pins) | Einmalig, danach per WLAN (OTA) |
+| Kabel | SMD-Lötpads 2 × 2 mm | Akku, LED-Kette und NTC werden direkt angelötet |
 | NTC | 10 k (B ≈ 3435) + R_HOT 4,42 k | Laden nur zwischen 5 und 45 °C, Abbruch bei 55 °C. **Am Akku befestigen**, weg vom PNP |
 | Auto-Recharge | aus (ARCT = GND) | Beim Laden versorgt USB die Last, der Akku entlädt sich dann nicht |
 | Power-Path | Schottky + P-FET (Datenblatt Fig. 3) | Mit USB läuft die Last aus USB. LED-Lastsprünge stören die −ΔV-Erkennung nicht |
@@ -44,11 +48,12 @@ VCELL ─► 1M/1M ─► IO0 (ADC)
 
 ## Warnungen
 
-- **Wärme:** Beim Laden entsteht ca. 1 W im PNP. Er braucht eine große Kupferfläche (Kollektor-Tab).
+- **Wärme:** Beim Laden entstehen ca. 0,65 W im PNP. Er braucht viel Kupferfläche (Kollektor-Tab, Innenlagen).
   Im geschlossenen Gehäuse wird es warm. Der NTC am Akku ist deshalb Pflicht, nicht optional.
 - **Keine Alkali-Batterien laden!** Die Schaltung kann sie nicht erkennen. Ein Aufkleber gehört aufs Gehäuse.
-- **Platz:** 25 × 15 mm wird mit LTC4060, SOT-223-PNP, Buck-Boost + Spule, USB-C, ESP-Modul und
-  ca. 35 passiven Bauteilen sehr eng, auch bei beidseitiger Bestückung. Das wird sich erst im Layout zeigen.
+- **Platz:** Die Courtyards aller Bauteile belegen ca. **78 %** beider Seiten (590 von 750 mm²). Üblich
+  sind 60–70 %. Das ist nur mit 4 Lagen, 0402 und sehr dichtem Layout machbar. Ob es wirklich passt,
+  zeigt erst die Platzierung.
 - **ESP32-C6-MINI-1U:** In KiCad gibt es nur den Footprint der MINI-1 (mit Antenne). Die Pinbelegung ist gleich.
   Den Footprint vor dem Layout gegen den -1U aus der Espressif-KiCad-Bibliothek tauschen.
 - **R16 (LED-Vorwiderstand):** erst nach Messung der Kette festlegen: `R = (3,3 V − Vf) / I_soll`.
@@ -65,12 +70,11 @@ VCELL ─► 1M/1M ─► IO0 (ADC)
 | IO4 | CHG_DIS | Laden abbrechen |
 | IO8 | – | Strapping, 10k Pull-up |
 | IO9 | BOOT | Strapping, Testpad |
-| IO12/13 | USB_DN/DP | Flashen, Log |
 | IO21/22/23 | DRV_IN1/IN2/NSLEEP | LED-Treiber |
 
 ## Noch offen
 
-- [ ] Positionen von Taster, Schiebeschalter, Kabelausgang, USB-C-Öffnung
+- [ ] Positionen von Taster, Kabelausgang, USB-C-Öffnung
 - [ ] Bauhöhe über/unter der Platine
 - [ ] Polungstest der Kette und Strom bei 3,3 V → R16
 - [ ] Kapazität der NiMH-Zellen (→ `CONFIG_LK_BAT_CAPACITY_MAH`, ggf. Timer-Kondensator C2)

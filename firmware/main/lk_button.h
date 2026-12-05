@@ -5,6 +5,7 @@
 typedef enum {
     LK_BTN_SHORT,  /* < 1 s */
     LK_BTN_DOUBLE, /* zwei kurze Klicks */
+    LK_BTN_TRIPLE, /* drei kurze Klicks */
     LK_BTN_LONG,   /* 1-3 s */
     LK_BTN_HOLD3,  /* 3-10 s */
     LK_BTN_HOLD10, /* >= 10 s */

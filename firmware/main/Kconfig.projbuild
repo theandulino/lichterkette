@@ -33,7 +33,7 @@ menu "Lichterkette"
             default 2000
         config LK_CHG_CURRENT_MA
             int "Schnellladestrom des LTC4060 (mA, für die %-Schätzung)"
-            default 400
+            default 250
         config LK_LED_CURRENT_MA
             int "Strom der LED-Kette bei 100 % an 3,3 V (mA, messen!)"
             default 40

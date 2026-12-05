@@ -43,6 +43,12 @@ static uint32_t wait_release_ms(void)
 
 static void button_task(void *arg)
 {
+    /* Wurde mit dem Taster aufgeweckt: erst loslassen abwarten, sonst zählt das als Klick */
+    while (pressed()) {
+        vTaskDelay(pdMS_TO_TICKS(20));
+    }
+    gpio_intr_enable(PIN);
+
     for (;;) {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
         vTaskDelay(pdMS_TO_TICKS(20)); /* Entprellen */
@@ -60,19 +66,21 @@ static void button_task(void *arg)
         } else if (ms >= 1000) {
             ev = LK_BTN_LONG;
         } else {
-            ev = LK_BTN_SHORT;
+            /* weitere kurze Klicks zählen (Fenster startet nach jedem Klick neu) */
+            int clicks = 1;
             int64_t until = esp_timer_get_time() + DOUBLE_WINDOW_MS * 1000;
-            while (esp_timer_get_time() < until) {
+            while (clicks < 3 && esp_timer_get_time() < until) {
                 vTaskDelay(pdMS_TO_TICKS(10));
                 if (pressed()) {
                     vTaskDelay(pdMS_TO_TICKS(20));
                     if (pressed()) {
                         wait_release_ms();
-                        ev = LK_BTN_DOUBLE;
-                        break;
+                        clicks++;
+                        until = esp_timer_get_time() + DOUBLE_WINDOW_MS * 1000;
                     }
                 }
             }
+            ev = clicks == 1 ? LK_BTN_SHORT : (clicks == 2 ? LK_BTN_DOUBLE : LK_BTN_TRIPLE);
         }
 
         vTaskDelay(pdMS_TO_TICKS(30));
@@ -86,9 +94,6 @@ static void button_task(void *arg)
 esp_err_t lk_button_init(lk_btn_cb_t cb)
 {
     s_cb = cb;
-    if (xTaskCreate(button_task, "lk_btn", 3072, NULL, 5, &s_task) != pdPASS) {
-        return ESP_ERR_NO_MEM;
-    }
 
     gpio_config_t io = {
         .pin_bit_mask = 1ULL << PIN,
@@ -102,8 +107,14 @@ esp_err_t lk_button_init(lk_btn_cb_t cb)
     if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) {
         return err;
     }
+    gpio_intr_disable(PIN); /* der Task gibt den Interrupt frei, sobald losgelassen */
     ESP_ERROR_CHECK(gpio_isr_handler_add(PIN, button_isr, NULL));
     ESP_ERROR_CHECK(gpio_wakeup_enable(PIN, GPIO_INTR_LOW_LEVEL));
     ESP_ERROR_CHECK(esp_sleep_enable_gpio_wakeup());
+    gpio_intr_disable(PIN);
+
+    if (xTaskCreate(button_task, "lk_btn", 3072, NULL, 5, &s_task) != pdPASS) {
+        return ESP_ERR_NO_MEM;
+    }
     return ESP_OK;
 }
