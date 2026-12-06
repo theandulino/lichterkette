@@ -1,49 +1,86 @@
 # Nutzungsstatistik (opt-in)
 
-Kleiner Cloudflare Worker, der zählt, wie viele App-Installationen aktiv sind. Die App fragt
-beim ersten Start, ob sie anonyme Statistik senden darf. Nur bei „Ja“ schickt sie **einmal am
-Tag** diesen Ping:
+Kleiner Server (`server.py`, nur Python-Standardbibliothek + SQLite), der zählt, wie viele
+App-Installationen aktiv sind. Läuft auf einem eigenen Server hinter nginx.
+
+Die App fragt beim ersten Start, ob sie anonyme Statistik senden darf. Nur bei „Ja“ schickt sie
+**einmal am Tag** diesen Ping:
 
 ```json
 {"id": "3f9c…(32 Hex, zufällig)", "app": "0.2.0", "platform": "android", "chains": 3, "fw": ["0.2.0"]}
 ```
 
-Keine Namen, keine WLAN-Daten, keine Geräte-IDs der Ketten. Der Worker speichert nur diese Felder
-und das Datum, **nicht die IP-Adresse** (Workers-Logs sind abgeschaltet). Rohdaten älter als
-400 Tage löscht ein täglicher Cron-Job. Details für Nutzer: [docs/datenschutz.md](../docs/datenschutz.md).
+Keine Namen, keine WLAN-Daten, keine Geräte-IDs der Ketten. Der Server speichert nur diese
+Felder und das Datum, **nicht die IP-Adresse**: `server.py` schreibt keine Zugriffsprotokolle,
+und in nginx ist `access_log off` gesetzt. Rohdaten älter als 400 Tage werden täglich gelöscht.
+Details für Nutzer: [docs/datenschutz.md](../docs/datenschutz.md).
 
-Ohne Worker bzw. ohne `TELEMETRY_URL` beim App-Build ist die Funktion komplett aus: keine Frage,
-kein Ping.
+Ohne `TELEMETRY_URL` beim App-Build ist die Funktion komplett aus: keine Frage, kein Ping.
 
-## Einrichten (einmalig, kostenlos im Free-Plan)
+| Datei | Zweck |
+|---|---|
+| `server.py` | Statistik-Server (`POST /v1/ping`, `GET /v1/stats` mit Passwort) |
+| `lichterkette-telemetry.service` | systemd-Dienst (eigener Benutzer, abgeschottet) |
+| `nginx.conf` | `location`-Block für deine bestehende nginx-Seite |
 
-Voraussetzung: [Node.js](https://nodejs.org) und ein Cloudflare-Konto.
+## Einrichten auf dem Server (Debian/Ubuntu, einmalig)
+
+Voraussetzung: nginx mit HTTPS für deine Domain läuft schon, `python3` ist installiert
+(bei Debian/Ubuntu Standard).
+
+Vom PC aus die Dateien hochladen (`<server>` = dein SSH-Login, z. B. `root@deine-domain.at`):
 
 ```powershell
-cd telemetry
-npx wrangler login
-npx wrangler d1 create lichterkette-telemetry      # ausgegebene database_id in wrangler.toml eintragen
-npx wrangler d1 execute lichterkette-telemetry --remote --file schema.sql
-npx wrangler secret put STATS_TOKEN                # langes Zufallspasswort für die Auswertung
-npx wrangler deploy                                # gibt die URL aus, z. B. https://lichterkette-telemetry.<name>.workers.dev
+scp telemetry/server.py telemetry/lichterkette-telemetry.service telemetry/nginx.conf <server>:/tmp/
 ```
 
-Dann die URL in die App bauen:
+Auf dem Server:
+
+```bash
+sudo install -D -m 644 /tmp/server.py /opt/lichterkette-telemetry/server.py
+sudo install -m 644 /tmp/lichterkette-telemetry.service /etc/systemd/system/
+
+# Passwort für die Auswertung (gut aufheben, z. B. im Passwortmanager)
+echo "LK_STATS_TOKEN=$(openssl rand -hex 24)" | sudo tee /etc/lichterkette-telemetry.env
+sudo chmod 600 /etc/lichterkette-telemetry.env
+
+sudo systemctl daemon-reload
+sudo systemctl enable --now lichterkette-telemetry
+systemctl status lichterkette-telemetry --no-pager      # sollte "active (running)" zeigen
+```
+
+Dann den Inhalt von `/tmp/nginx.conf` in den `server { … }`-Block deiner Domain einfügen
+(z. B. in `/etc/nginx/sites-available/<deine-seite>`) und nginx neu laden:
+
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+Test vom PC aus (muss `204` liefern):
+
+```powershell
+curl.exe -s -o NUL -w "%{http_code}" -X POST -d '{\"id\":\"00000000000000000000000000000000\",\"app\":\"0.0.0\",\"platform\":\"android\",\"chains\":0,\"fw\":[]}' https://<deine-domain>/lichterkette/v1/ping
+```
+
+## URL in die App bauen
 
 - **GitHub-Release:** Repo → Settings → Secrets and variables → Actions → **Variables** →
-  `TELEMETRY_URL` = die Worker-URL. Die Workflows bauen sie automatisch ein.
-- **Lokal:** `flutter build apk --release --dart-define=TELEMETRY_URL=https://…workers.dev`
+  `TELEMETRY_URL` = `https://<deine-domain>/lichterkette`. Die Workflows bauen sie automatisch ein.
+- **Lokal:** `flutter build apk --release --dart-define=TELEMETRY_URL=https://<deine-domain>/lichterkette`
 
 ## Auswerten
 
 ```powershell
-$env:LK_STATS_TOKEN = "<STATS_TOKEN>"
-python tools/stats.py --telemetry https://lichterkette-telemetry.<name>.workers.dev
+$env:LK_STATS_TOKEN = "<Passwort aus /etc/lichterkette-telemetry.env>"
+python tools/stats.py --telemetry https://<deine-domain>/lichterkette
 ```
 
 Zeigt aktive Installationen (30 Tage, pro Tag, pro Monat), Anzahl Ketten, App- und
 Firmware-Versionen und Plattformen. Ohne `--telemetry` zeigt `stats.py` nur die
 Download-Zahlen der GitHub-Releases.
 
-Free-Plan-Grenzen: 100 000 Anfragen und 100 000 D1-Schreibvorgänge pro Tag. Das reicht für
-sehr viele Installationen (1 Ping pro Installation und Tag).
+## Update und Backup
+
+- Neue `server.py`: wieder nach `/opt/lichterkette-telemetry/` kopieren, dann
+  `sudo systemctl restart lichterkette-telemetry`.
+- Die Daten liegen in `/var/lib/lichterkette-telemetry/telemetry.db` (SQLite).

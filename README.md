@@ -17,7 +17,7 @@ hardware/        KiCad-Projekte (Lichterkette + Programmierboard), Fertigungsdat
 tools/lkctl.py   Ketten per Kommandozeile steuern, koppeln, OTA
 tools/emulator.py  Emulierte Ketten (API + mDNS + Webansicht) zum Testen ohne Hardware
 tools/stats.py   Nutzungszahlen: Release-Downloads und anonyme App-Statistik
-telemetry/       Cloudflare Worker für die freiwillige, anonyme App-Statistik
+telemetry/       Statistik-Server (Python, für den eigenen VPS) für die freiwillige, anonyme App-Statistik
 app/             Flutter-App (Android + iOS)
 ```
 

@@ -29,10 +29,10 @@ Schaltest du die Statistik aus, löscht die App die ID; beim erneuten Einschalte
 kein Standort. Die IP-Adresse wird technisch beim Senden übertragen, vom Server aber **nicht
 gespeichert** (keine Zugriffsprotokolle).
 
-**Wo:** ein Cloudflare Worker mit D1-Datenbank (Cloudflare, Inc.). Rohdaten werden nach
-400 Tagen automatisch gelöscht.
+**Wo:** ein eigener Server des Betreibers bei der Hetzner Online GmbH in Deutschland
+(Auftragsverarbeiter). Die Daten verlassen die EU nicht. Rohdaten werden nach 400 Tagen
+automatisch gelöscht.
 
 **Rechtsgrundlage:** deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), jederzeit widerrufbar.
 
-**Verantwortlich / Kontakt:** _(Name und E-Mail-Adresse des Betreibers hier eintragen,
-bevor die Statistik aktiviert wird)_
+**Verantwortlich / Kontakt:** Andreas Astner, Alpfahrt 63 5500 Bischofshofen, astner.andreas@gmx.at

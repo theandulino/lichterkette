@@ -2,11 +2,11 @@
 """Nutzungszahlen: Downloads der GitHub-Releases und (optional) die anonyme App-Statistik.
 
   python tools/stats.py                                   # Downloads pro Release und Datei
-  python tools/stats.py --telemetry https://….workers.dev # zusätzlich aktive Installationen
+  python tools/stats.py --telemetry https://<domain>/lichterkette # zusätzlich aktive Installationen
 
 Öffentliches Repo: kein Token nötig. Privates Repo: Umgebungsvariable GITHUB_TOKEN mit
 einem eigenen Token (nur Leserecht "Contents") setzen.
-Für --telemetry: Umgebungsvariable LK_STATS_TOKEN = STATS_TOKEN des Workers.
+Für --telemetry: Umgebungsvariable LK_STATS_TOKEN = Passwort aus /etc/lichterkette-telemetry.env auf dem Server.
 """
 import argparse
 import json
@@ -60,7 +60,7 @@ def downloads(repo):
 def telemetry(url):
     token = os.environ.get("LK_STATS_TOKEN")
     if not token:
-        sys.exit("LK_STATS_TOKEN setzen (STATS_TOKEN des Workers)")
+        sys.exit("LK_STATS_TOKEN setzen (Passwort aus /etc/lichterkette-telemetry.env)")
     s = get(url.rstrip("/") + "/v1/stats", token)
     a = s["active_30_days"]
     print("\nApp-Statistik (opt-in, %s)" % url)
@@ -81,7 +81,7 @@ def main():
         stream.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo", default="theandulino/lichterkette")
-    ap.add_argument("--telemetry", metavar="URL", help="Worker-URL der App-Statistik")
+    ap.add_argument("--telemetry", metavar="URL", help="URL des Statistik-Servers, z. B. https://deine-domain/lichterkette")
     ap.add_argument("--no-downloads", action="store_true")
     a = ap.parse_args()
     if not a.no_downloads:

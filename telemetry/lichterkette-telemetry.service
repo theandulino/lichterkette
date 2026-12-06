@@ -1,0 +1,33 @@
+# /etc/systemd/system/lichterkette-telemetry.service
+[Unit]
+Description=Lichterkette: anonyme App-Statistik (opt-in)
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/lichterkette-telemetry/server.py
+# Passwort für die Auswertung: /etc/lichterkette-telemetry.env mit
+#   LK_STATS_TOKEN=<openssl rand -hex 24>
+EnvironmentFile=/etc/lichterkette-telemetry.env
+Environment=LK_DB=/var/lib/lichterkette-telemetry/telemetry.db
+Environment=LK_LISTEN=127.0.0.1:8787
+Environment=PYTHONUNBUFFERED=1
+
+# Eigener, unprivilegierter Benutzer; Datenbank unter /var/lib/lichterkette-telemetry
+DynamicUser=yes
+StateDirectory=lichterkette-telemetry
+Restart=on-failure
+
+# Abschotten
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target
