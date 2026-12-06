@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:nsd/nsd.dart' as nsd;
 
 import 'api.dart';
+import 'key_store.dart';
 
 /// Eine gefundene Kette mit ihrem letzten bekannten Zustand.
 class Chain extends ChangeNotifier {
@@ -64,6 +65,9 @@ class Devices extends ChangeNotifier {
 
   List<int> key;
   final Map<String, Chain> chains = {};
+
+  /// Aus der App entfernte Ketten: werden bei der Suche nicht mehr angezeigt.
+  Set<String> hidden = {};
   nsd.Discovery? _discovery;
   Timer? _poll;
   bool searching = false;
@@ -81,10 +85,11 @@ class Devices extends ChangeNotifier {
       return;
     }
     searching = true;
+    hidden = await KeyStore.loadHidden();
     notifyListeners();
     _discovery = await nsd.startDiscovery('_lichter._tcp', ipLookupType: nsd.IpLookupType.v4);
     _discovery!.addServiceListener(_onService);
-    _poll = Timer.periodic(const Duration(seconds: 15), (_) => refreshAll());
+    _poll = Timer.periodic(const Duration(seconds: 5), (_) => refreshAll());
   }
 
   Future<void> stop() async {
@@ -104,7 +109,7 @@ class Devices extends ChangeNotifier {
 
   void _onService(nsd.Service service, nsd.ServiceStatus status) {
     final id = _txt(service.txt, 'id');
-    if (id.isEmpty) {
+    if (id.isEmpty || hidden.contains(id)) {
       return;
     }
     if (status == nsd.ServiceStatus.lost) {
@@ -147,6 +152,29 @@ class Devices extends ChangeNotifier {
         on: on,
         brightness: brightness,
         effect: (fx != null && fx.type == 'alternate' && !c.antiparallel) ? Effect('breathe', periodMs: periodMs, start: fx.start) : fx)));
+  }
+
+  /// Kette aus der App entfernen. Mit [reset] wird sie vorher auf Werkseinstellungen
+  /// zurückgesetzt (WLAN + Schlüssel gelöscht); sonst bleibt sie nur ausgeblendet.
+  Future<void> remove(Chain chain, {bool reset = false}) async {
+    if (reset) {
+      await chain.client.factoryReset();
+    } else {
+      hidden.add(chain.id);
+      await KeyStore.saveHidden(hidden);
+    }
+    chains.remove(chain.id);
+    chain.removeListener(notifyListeners);
+    notifyListeners();
+  }
+
+  /// Ausgeblendete Ketten wieder anzeigen (die Suche findet sie dann erneut).
+  Future<void> unhideAll() async {
+    hidden.clear();
+    await KeyStore.saveHidden(hidden);
+    await stop();
+    await start();
+    notifyListeners();
   }
 
   void updateKey(List<int> newKey) {

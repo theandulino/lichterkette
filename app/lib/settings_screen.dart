@@ -46,6 +46,13 @@ class SettingsScreen extends StatelessWidget {
           subtitle: Text('Die Kette erscheint danach hier in der Liste. Antippen → „Mit diesem Handy koppeln“. '
               'Das geht 10 Minuten nach der Einrichtung, sonst vorher den Taster 3× kurz drücken.'),
         ),
+        if (devices.hidden.isNotEmpty)
+          ListTile(
+            leading: const Icon(Icons.visibility),
+            title: Text('Entfernte Ketten wieder anzeigen (${devices.hidden.length})'),
+            subtitle: const Text('Ketten, die „nur aus der App“ entfernt wurden'),
+            onTap: devices.unhideAll,
+          ),
         const Divider(),
         const ListTile(title: Text('Haushaltsschlüssel'), dense: true),
         ListTile(

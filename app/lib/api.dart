@@ -215,6 +215,9 @@ class LkClient {
 
   Future<void> reboot() => _request('POST', '/api/v1/reboot');
 
+  /// Werksreset: Kette vergisst WLAN und Schlüssel und startet im Einrichtungsmodus.
+  Future<void> factoryReset() => _request('POST', '/api/v1/wifi/reset');
+
   Future<void> pair(List<int> householdKey) => _request('POST', '/api/v1/pair',
       body: {'key': householdKey.map((b) => b.toRadixString(16).padLeft(2, '0')).join()},
       sign: false);

@@ -27,12 +27,37 @@ class BatteryChip extends StatelessWidget {
     } else {
       icon = Icons.battery_alert;
     }
-    final color = b.low ? Theme.of(context).colorScheme.error : null;
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      Icon(icon, size: 18, color: color),
+    const green = Color(0xFF2E9D4F);
+    final Color? color;
+    final String label;
+    if (b.charging) {
+      color = green;
+      label = 'lädt ${b.pct} %';
+    } else if (b.full) {
+      color = green;
+      label = 'voll';
+    } else {
+      color = b.low ? Theme.of(context).colorScheme.error : null;
+      label = '${b.pct} %';
+    }
+    final chip = Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(b.charging ? Icons.bolt : icon, size: 18, color: color),
       const SizedBox(width: 2),
-      Text('${b.pct} %', style: TextStyle(color: color)),
+      Text(label, style: TextStyle(color: color, fontWeight: b.usb ? FontWeight.w600 : null)),
     ]);
+    if (!b.usb) {
+      return chip;
+    }
+    // USB steckt: gut sichtbar hervorheben
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: green.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: green.withValues(alpha: 0.5)),
+      ),
+      child: chip,
+    );
   }
 }
 

@@ -134,6 +134,7 @@ class _ChainCard extends StatelessWidget {
           child: InkWell(
             onTap: () => Navigator.push(
                 context, MaterialPageRoute<void>(builder: (_) => ChainScreen(chain: chain))),
+            onLongPress: () => confirmRemoveChain(context, chain),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
               child: Column(children: [
@@ -145,7 +146,11 @@ class _ChainCard extends StatelessWidget {
                       if (chain.error != null)
                         Text('nicht erreichbar', style: TextStyle(color: Theme.of(context).colorScheme.error))
                       else if (s != null)
-                        Text(Effect.labels[s.effect.type] ?? s.effect.type),
+                        Text([
+                          Effect.labels[s.effect.type] ?? s.effect.type,
+                          if (s.battery.charging) 'wird geladen',
+                          if (s.battery.full) 'Akku voll',
+                        ].join(' · ')),
                     ]),
                   ),
                   BatteryChip(s?.battery),

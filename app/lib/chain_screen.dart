@@ -204,6 +204,16 @@ class _ChainScreenState extends State<ChainScreen> {
                 title: const Text('Neu starten'),
                 onTap: () => _run(chain.client.reboot, 'Kette startet neu'),
               ),
+              ListTile(
+                leading: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
+                title: Text('Kette entfernen', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                subtitle: const Text('Aus der App entfernen oder auf Werkseinstellungen zurücksetzen'),
+                onTap: () async {
+                  if (await confirmRemoveChain(context, chain) && context.mounted) {
+                    Navigator.pop(context);
+                  }
+                },
+              ),
               if (info != null)
                 ListTile(
                   dense: true,
@@ -273,6 +283,50 @@ class _ChainScreenState extends State<ChainScreen> {
     });
     await _run(() => chain.client.setTimers(_timers!), 'Timer gespeichert');
   }
+}
+
+/// Fragt nach, wie die Kette entfernt werden soll, und führt es aus.
+/// Gibt true zurück, wenn die Kette entfernt wurde.
+Future<bool> confirmRemoveChain(BuildContext context, Chain chain) async {
+  final devices = context.read<Devices>();
+  final name = chain.name.isEmpty ? chain.id : chain.name;
+  final choice = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text('„$name“ entfernen?'),
+      content: const Text(
+        'Nur aus der App: Die Kette bleibt eingerichtet und gekoppelt, wird hier aber nicht mehr '
+        'angezeigt (unter Einstellungen wieder einblendbar).\n\n'
+        'Zurücksetzen: Die Kette vergisst WLAN und Kopplung und startet im Einrichtungsmodus, '
+        'z. B. zum Verschenken oder für ein anderes WLAN.',
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Abbrechen')),
+        TextButton(onPressed: () => Navigator.pop(ctx, 'hide'), child: const Text('Nur aus der App')),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+          onPressed: () => Navigator.pop(ctx, 'reset'),
+          child: const Text('Zurücksetzen'),
+        ),
+      ],
+    ),
+  );
+  if (choice == null) {
+    return false;
+  }
+  try {
+    await devices.remove(chain, reset: choice == 'reset');
+  } catch (e) {
+    if (context.mounted) {
+      showError(context, e);
+    }
+    return false;
+  }
+  if (context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(choice == 'reset' ? '„$name“ zurückgesetzt und entfernt' : '„$name“ entfernt')));
+  }
+  return true;
 }
 
 class _TimerDialog extends StatefulWidget {

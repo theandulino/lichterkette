@@ -29,6 +29,14 @@ class KeyStore {
     return true;
   }
 
+  /// IDs der Ketten, die aus der App entfernt wurden (werden bei der Suche ignoriert).
+  static Future<Set<String>> loadHidden() async {
+    final v = await _storage.read(key: 'hidden_chains');
+    return v == null || v.isEmpty ? <String>{} : v.split(',').toSet();
+  }
+
+  static Future<void> saveHidden(Set<String> ids) => _storage.write(key: 'hidden_chains', value: ids.join(','));
+
   static String toHex(List<int> b) => b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
 
   static List<int>? fromHex(String s) {

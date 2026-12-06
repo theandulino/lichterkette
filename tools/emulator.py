@@ -598,6 +598,11 @@ PAGE = r"""<!DOCTYPE html>
  .kv { display:grid; grid-template-columns:auto 1fr; gap:4px 16px; } .kv div:nth-child(odd) { color:var(--muted); }
  .bat { height:10px; background:var(--line); border-radius:5px; overflow:hidden; width:180px; }
  .bat > div { height:100%; background:#5cb85c; }
+ .bat.charging > div { background:linear-gradient(90deg,#2e9d4f,#7ee08f,#2e9d4f); background-size:200% 100%;
+   animation:flow 1.2s linear infinite; }
+ @keyframes flow { from { background-position:200% 0; } to { background-position:0 0; } }
+ .badge { display:inline-block; margin-left:8px; padding:2px 10px; border-radius:12px; font-size:13px;
+   background:#1f3d27; color:#8be09b; border:1px solid #2e9d4f; }
 </style></head><body><main>
 <h1 id="name">Lichterkette</h1>
 <div class="muted" id="sub">Emulator</div>
@@ -658,12 +663,13 @@ async function poll() {
   try {
     st = await (await fetch('/emu/status')).json();
     const i = st.info, bt = st.battery;
-    document.getElementById('name').textContent = i.name + (i.group ? ' · ' + i.group : '');
+    document.getElementById('name').innerHTML = i.name + (i.group ? ' · ' + i.group : '') +
+      (bt.charging ? '<span class="badge">⚡ lädt</span>' : bt.full ? '<span class="badge">✓ Akku voll</span>' : '');
     document.getElementById('sub').textContent = `Emulator · ID ${i.id} · Firmware ${i.fw} · ${i.chain === 'antiparallel' ? 'antiparallel' : 'einfach'}`;
     document.getElementById('kv').innerHTML =
       `<div>Licht</div><div>${st.sleep ? 'aus (Deep-Sleep)' : st.on ? 'an, ' + st.brightness + ' %' : 'aus'}</div>` +
       `<div>Effekt</div><div>${st.effect.type}${st.effect.period_ms ? ' (' + (st.effect.period_ms/1000).toFixed(1) + ' s)' : ''}</div>` +
-      `<div>Akku</div><div class="row"><div class="bat"><div style="width:${bt.pct}%"></div></div> ${bt.pct} % · ${(bt.mv/1000).toFixed(2)} V${bt.charging ? ' · lädt' : bt.full ? ' · voll' : bt.low ? ' · schwach' : ''}</div>` +
+      `<div>Akku</div><div class="row"><div class="bat${bt.charging ? ' charging' : ''}"><div style="width:${bt.pct}%"></div></div> ${bt.pct} % · ${(bt.mv/1000).toFixed(2)} V${bt.charging ? ' · ⚡ lädt (USB)' : bt.full ? ' · ✓ voll (USB)' : bt.low ? ' · schwach' : ''}</div>` +
       `<div>Gekoppelt</div><div>${i.paired ? 'ja' : 'nein'}${i.pairing_open ? ' · Kopplungsfenster offen' : ''}</div>`;
     const u = document.getElementById('usb');
     u.textContent = bt.usb ? 'USB abziehen' : 'USB einstecken'; u.classList.toggle('on', bt.usb);
