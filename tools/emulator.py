@@ -508,9 +508,11 @@ class Mdns:
     def announce(self):
         if not self.sock:
             return
-        recs = [self.records(c) for c in self.chains]
-        ans = [r[k] for r in recs for k in ("PTR", "SRV", "TXT", "A")]
-        self.sock.sendto(self.packet(ans), (self.GROUP, self.PORT))
+        # ein Paket pro Kette: wie echte Geräte, und unter der MTU (fragmentierte Multicast-
+        # Pakete verwerfen viele WLANs/Handys, ab ca. 6 Ketten in einem Paket fand die App nichts)
+        for c in self.chains:
+            r = self.records(c)
+            self.sock.sendto(self.packet([r[k] for k in ("PTR", "SRV", "TXT", "A")]), (self.GROUP, self.PORT))
 
     def announcer(self):
         for delay in (0.2, 1, 2, 4, 60):
@@ -532,7 +534,9 @@ class Mdns:
         _, flags, qd = struct.unpack("!HHH", data[:6])
         if flags & 0x8000 or qd == 0:
             return  # Antworten anderer Geräte
-        off, answers, extra, unicast = 12, [], [], False
+        off, unicast = 12, False
+        # Antworten je Kette sammeln (None = gemeinsame), dann ein Paket pro Kette senden
+        per = {}
         for _ in range(qd):
             name, off = self.read_name(data, off)
             qtype, qclass = struct.unpack("!HH", data[off:off + 4])
@@ -541,6 +545,7 @@ class Mdns:
             lname = name.lower()
             for c in self.chains:
                 r = self.records(c)
+                answers, extra = per.setdefault(c.id, ([], []))
                 if lname == self.SERVICE and qtype in (12, 255):
                     answers.append(r["PTR"])
                     extra += [r["SRV"], r["TXT"], r["A"]]
@@ -553,14 +558,16 @@ class Mdns:
                 elif lname == (c.host + ".local").lower() and qtype in (1, 255):
                     answers.append(r["A"])
             if lname == "_services._dns-sd._udp.local" and qtype in (12, 255) and self.chains:
-                answers.append(self.rr("_services._dns-sd._udp.local", 12, self.enc_name(self.SERVICE), 4500))
-        if not answers:
-            return
-        extra = [e for e in dict.fromkeys(extra) if e not in answers]
-        pkt = self.packet(list(dict.fromkeys(answers)), extra)
-        self.sock.sendto(pkt, (self.GROUP, self.PORT))
-        if unicast or addr[1] != self.PORT:
-            self.sock.sendto(pkt, addr)
+                per.setdefault(None, ([], []))[0].append(
+                    self.rr("_services._dns-sd._udp.local", 12, self.enc_name(self.SERVICE), 4500))
+        for answers, extra in per.values():
+            if not answers:
+                continue
+            extra = [e for e in dict.fromkeys(extra) if e not in answers]
+            pkt = self.packet(list(dict.fromkeys(answers)), extra)
+            self.sock.sendto(pkt, (self.GROUP, self.PORT))
+            if unicast or addr[1] != self.PORT:
+                self.sock.sendto(pkt, addr)
 
 
 MDNS = Mdns()
