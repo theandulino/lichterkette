@@ -123,7 +123,7 @@ VCELL ─► 1M/1M ─► IO0 (ADC)
 | USB-C | GCT USB4135, 6 Pin, reines SMD | Spart ≈ 100 mm² (keine Durchsteckstifte). Nur Laden, keine Datenleitungen |
 | Flashen | UART-Pads (Pogo-Pins) | Einmalig, danach per WLAN (OTA) |
 | Kabel | SMD-Lötpads 2 × 2 mm | Akku, LED-Kette und NTC werden direkt angelötet |
-| NTC | 10 k (B ≈ 3435) + R_HOT 4,42 k | Laden nur zwischen 5 und 45 °C, Abbruch bei 55 °C. **Am Akku befestigen**, weg vom PNP |
+| NTC | 10 k (B ≈ 3435) + R_HOT 4,7 k | R_HOT = R_NTC bei 45 °C (B3435: ca. 4,85 k). Laden nur zwischen 5 und 45 °C, Abbruch bei 55 °C. **Am Akku befestigen**, weg vom PNP |
 | Auto-Recharge | aus (ARCT = GND) | Beim Laden versorgt USB die Last, der Akku entlädt sich dann nicht |
 | Power-Path | Schottky + P-FET (Datenblatt Fig. 3) | Mit USB läuft die Last aus USB. LED-Lastsprünge stören die −ΔV-Erkennung nicht |
 | 3,3 V | **TPS63001** Buck-Boost | Muss 2,0 V (Akku leer) **und** 4,6 V (USB) können. Ein reiner Boost würde bei USB > 3,3 V durchreichen |

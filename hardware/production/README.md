@@ -19,10 +19,12 @@ Erzeugt mit `python hardware/tools/export_jlc.py` (nach jeder Layout-Änderung n
    - Lichterkette: **Standard PCBA**, **Both Sides** (0201 + beidseitig geht nur bei Standard)
    - Programmierboard: Economic PCBA, Top Side
 3. **BOM** → `<name>_bom.csv`, **CPL** → `<name>_cpl.csv`
-4. Teile prüfen:
-   - Passive ohne LCSC-Nummer ordnet JLCPCB nach Wert/Bauform zu, bitte kontrollieren
+4. Teile prüfen (alle Positionen haben eine feste LCSC-Nummer, der Abgleich muss nichts raten):
+   - 0201-Teile sind Extended Parts (je ca. 3 $ Rüstgebühr), aber alle bei LCSC lieferbar
    - **U2 LTC4060** (C687196): bei LCSC oft 0 Stück → „Global Sourcing“ oder als Kundenteil beistellen
-   - **J1 USB4135** (C5438410) und **L1** (C909806): Bestand prüfen, ggf. Global Sourcing
+   - **J1 USB4135** (C5438410): bei JLCPCB „nicht verfügbar“ → wie U2 über **Global Sourcing**
+     (z. B. DigiKey/Mouser) oder beistellen
+   - **L1** (C909806): geringer Bestand, prüfen
    - **U1** ist die Variante **ESP32-C6-MINI-1U-H4** (N4 nicht bei LCSC); dazu eine U.FL-Antenne separat kaufen
 5. **Drehung in der 3D-Vorschau prüfen**: JLCPCB nutzt für manche Gehäuse eine andere Nullage
    (typisch SOT-23, SOT-89, DFN, USB-C). Falsch gedrehte Teile direkt im Bestellformular korrigieren.

@@ -54,6 +54,22 @@ sch.lcsc = {
     "L1": "C909806",    # Murata DFE252012F-1R5M=P2
     "J1": "C5438410",   # GCT USB4135-GF-A
     "SW2": "C79167",    # Panasonic EVQ-P7A01P
+    # Passive (fest zugeordnet, sonst wählt der JLCPCB-Abgleich 0603 statt 0201)
+    "C1": "C15849",     # 1u 0603 50V X5R
+    "C2": "C3870067",   # 1n 0201 C0G 50V (Murata GRM0335C1H102JE01D)
+    "C3": "C19702", "C5": "C19702", "C10": "C19702", "C13": "C19702",   # 10u 0603 10V X5R
+    "C4": "C49062", "C6": "C49062", "C11": "C49062", "C14": "C49062", "C15": "C49062",  # 100n 0201 10V
+    "C7": "C45783", "C8": "C45783",   # 22u 0805 25V
+    "C12": "C53067",    # 1u 0201 6.3V X5R
+    "R1": "C274341", "R2": "C274341",  # 5.1k 0201 1% (YAGEO)
+    "R3": "C22936",     # 1R 0603
+    "R4": "C270364", "R7": "C270364", "R8": "C270364", "R13": "C270364", "R14": "C270364",
+    "R15": "C270364",   # 100k 0201 1%
+    "R5": "C166152",    # 5.62k 0201 1% (RALEC RTT015621FTH)
+    "R6": "C965362",    # 4.7k 0201 1% (UNI-ROYAL NQ01WMF4701TEE)
+    "R9": "C473482", "R10": "C473482",  # 1M 0201 1%
+    "R11": "C473048", "R12": "C473048",  # 10k 0201 1%
+    "R16": "C17415",    # 10R 0805 (nach Messung der Kette anpassen)
 }
 
 
@@ -104,7 +120,7 @@ sch.part("Q1", "Transistor_BJT:BCX53", "BCX53-16", g(48), g(52),
          mpn="Nexperia BCX53-16 (SOT-89, bis 0,86 W -> Kupferfläche am Kollektor!)")
 R("R5", "5.62k 1%", g(10), g(72), "CHG_PROG", "GND")       # I = 930 * 1,5 V / R = 248 mA
 C("C2", "1n C0G", g(42), g(66), "CHG_TIMER", "GND")        # t = 1,567e6 * 5620 * 1n = 8,8 h
-R("R6", "4.42k 1%", g(4), g(48), "VBUS", "CHG_NTC")        # R_HOT = R_NTC(45 C)
+R("R6", "4.7k 1%", g(4), g(48), "VBUS", "CHG_NTC")         # R_HOT = R_NTC(45 C): B3435-NTC ~4,85k
 # Thermistor sitzt am Akku, verbunden über TP11 (NTC) und TP10 (Akku -)
 sch.part("TH1", "Device:Thermistor_NTC", "10k B3435 (am Akku)", g(4), g(60),
          {"1": "CHG_NTC", "2": "GND"}, on_board=False, mpn="Murata NXRT15XH103FA1B040 (bedrahtet)")
