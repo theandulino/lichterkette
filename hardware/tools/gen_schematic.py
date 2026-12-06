@@ -39,6 +39,24 @@ sch = Schematic("lichterkette", "Lichterkette ESP32-C6 / 2x NiMH AA / LTC4060",
                 rev="0.2", date="2026-12-05")
 
 
+# LCSC-Nummern (JLCPCB-Bestückung). Passive ohne Nummer ordnet der JLCPCB-BOM-Abgleich nach Wert/Bauform zu.
+# Stand 2026-12: U2 (LTC4060) bei LCSC 0 Stück -> JLCPCB "Global Sourcing"; J1 und L1 ggf. ebenso.
+sch.lcsc = {
+    "U1": "C20627095",  # ESP32-C6-MINI-1U-H4 (N4 bei LCSC nicht gelistet; H4 = gleiches Modul bis 105 C)
+    "U2": "C687196",    # LTC4060EDHC#TRPBF
+    "U3": "C28060",     # TPS63001DRCR
+    "U4": "C39159",     # DRV8837DSGR
+    "Q1": "C47787",     # Nexperia BCX53-16,115
+    "Q2": "C15127",     # AO3401A
+    "Q3": "C8545",      # 2N7002
+    "D1": "C8598",      # B5819W
+    "F1": "C2846895",   # JKSEMI SMD1206-110 (1,1 A hold)
+    "L1": "C909806",    # Murata DFE252012F-1R5M=P2
+    "J1": "C5438410",   # GCT USB4135-GF-A
+    "SW2": "C79167",    # Panasonic EVQ-P7A01P
+}
+
+
 def R(ref, val, x, y, a, b, fp=R0201, mpn=""):
     sch.part(ref, "Device:R", val, x, y, {"1": a, "2": b}, footprint=fp, mpn=mpn)
 
@@ -52,7 +70,7 @@ def PWR(ref, net, x, y):
 
 
 def TPT(ref, net, x, y):
-    sch.part(ref, "Connector:TestPoint", net, x, y, {"1": net}, footprint=TP)
+    sch.part(ref, "Connector:TestPoint", net, x, y, {"1": net}, footprint=TP, in_bom=False)
 
 
 # ======================================================================== USB-C
@@ -99,13 +117,13 @@ R("R8", "100k", g(36), g(86), "CHG_DIS", "GND")            # ohne ESP: Laden akt
 # ======================================================================== Akku + Power-Path
 sch.text("3  Akku 2x NiMH AA + Power-Path (USB versorgt die Last beim Laden). Aus = Soft-Off", g(6), g(96))
 PAD = "TestPoint:TestPoint_Pad_1.5x1.5mm"
-sch.part("TP9", "Connector:TestPoint", "Akku +", g(10), g(106), {"1": "BAT_RAW"}, footprint=PAD)
-sch.part("TP10", "Connector:TestPoint", "Akku -", g(16), g(106), {"1": "GND"}, footprint=PAD)
+sch.part("TP9", "Connector:TestPoint", "Akku +", g(10), g(106), {"1": "BAT_RAW"}, footprint=PAD, in_bom=False)
+sch.part("TP10", "Connector:TestPoint", "Akku -", g(16), g(106), {"1": "GND"}, footprint=PAD, in_bom=False)
 # NTC: ein Bein an TP11, das andere zusammen mit dem Akku-Minus-Draht auf TP10
 sch.part("TP11", "Connector:TestPoint", "NTC", g(10), g(124), {"1": "CHG_NTC"},
-         footprint="TestPoint:TestPoint_Pad_1.0x1.0mm")
+         footprint="TestPoint:TestPoint_Pad_1.0x1.0mm", in_bom=False)
 sch.part("F1", "Device:Polyfuse", "1.1A hold", g(18), g(112), {"1": "BAT_RAW", "2": "VCELL"},
-         footprint="Fuse:Fuse_1206_3216Metric", mpn="Bourns MF-MSMF110-2")
+         footprint="Fuse:Fuse_1206_3216Metric", mpn="JKSEMI SMD1206-110")
 # P-FET: ohne USB leitend (Gate = VBUS = 0 V), mit USB gesperrt; Body-Diode Akku -> Last
 sch.part("Q2", "Transistor_FET:AO3401A", "AO3401A", g(30), g(108),
          {"1": "VBUS", "2": "VSYS", "3": "VCELL"})
@@ -148,8 +166,8 @@ esp.update({
     "30": "RXD0", "31": "TXD0",
     "4": None, "7": None, "21": None, "32": None, "33": None, "34": None, "35": None,
 })
-sch.part("U1", "RF_Module:ESP32-C6-MINI-1", "ESP32-C6-MINI-1U-N4", g(92), g(70), esp,
-         footprint="lichterkette:ESP32-C6-MINI-1U", mpn="Espressif ESP32-C6-MINI-1U-N4")
+sch.part("U1", "RF_Module:ESP32-C6-MINI-1", "ESP32-C6-MINI-1U-H4", g(92), g(70), esp,
+         footprint="lichterkette:ESP32-C6-MINI-1U", mpn="Espressif ESP32-C6-MINI-1U-H4")
 C("C10", "10u", g(114), g(56), "+3V3", "GND", fp=C0603)
 C("C11", "100n", g(120), g(56), "+3V3", "GND")
 R("R11", "10k", g(114), g(70), "+3V3", "EN")
@@ -167,8 +185,8 @@ R("R15", "100k", g(148), g(34), "DRV_NSLEEP", "GND")
 C("C13", "10u", g(172), g(36), "+3V3", "GND", fp=C0603)
 C("C14", "100n", g(178), g(36), "+3V3", "GND")
 R("R16", "10R (nach Messung)", g(178), g(20), "OUT1", "LED_A", fp=R0805)
-sch.part("TP13", "Connector:TestPoint", "LED A", g(190), g(16), {"1": "LED_A"}, footprint=PAD)
-sch.part("TP14", "Connector:TestPoint", "LED B", g(196), g(16), {"1": "LED_B"}, footprint=PAD)
+sch.part("TP13", "Connector:TestPoint", "LED A", g(190), g(16), {"1": "LED_A"}, footprint=PAD, in_bom=False)
+sch.part("TP14", "Connector:TestPoint", "LED B", g(196), g(16), {"1": "LED_B"}, footprint=PAD, in_bom=False)
 
 # ======================================================================== Taster + Testpunkte
 sch.text("7  Seitentaster + Pogo-Pads zum Flashen (UART)", g(150), g(50))
@@ -179,7 +197,7 @@ C("C15", "100n", g(168), g(60), "BTN", "GND")
 #   1 +3V3   2 GND   3 TXD0   4 RXD0   5 EN   6 BOOT (IO9)
 sch.part("J4", "Connector_Generic:Conn_02x03_Odd_Even", "Prog (Pogo)", g(158), g(78),
          {"1": "+3V3", "2": "GND", "3": "TXD0", "4": "RXD0", "5": "EN", "6": "BOOT"},
-         footprint="lichterkette:Prog_Pogo_2x3_P1.27mm")
+         footprint="lichterkette:Prog_Pogo_2x3_P1.27mm", in_bom=False)
 
 sch.save(OUT)
 print("geschrieben:", os.path.normpath(OUT), "-", len(sch.parts), "Bauteile")

@@ -81,7 +81,7 @@ def pogo_footprint(name, descr, tht=False, mirror=False):
                 pads.append('\t(pad "%d" smd circle (at %.3f %.3f) (size 0.8 0.8) '
                             '(layers "F.Cu" "F.Mask"))\n' % (num, x, row))
     s = ('(footprint "%s"\n\t(version 20241229)\n\t(generator "lk_make_footprints")\n\t(layer "F.Cu")\n'
-         '\t(descr "%s")\n\t(attr %s)\n' % (name, descr, "through_hole" if tht else "smd")
+         '\t(descr "%s")\n\t(attr %s)\n' % (name, descr, "through_hole" if tht else "smd exclude_from_pos_files exclude_from_bom")
          + '\t(property "Reference" "REF**" (at 0 -1.9 0) (layer "F.SilkS") '
            '(effects (font (size 0.8 0.8) (thickness 0.12))))\n'
          + '\t(property "Value" "Prog" (at 0 1.9 0) (layer "F.Fab") '

@@ -141,11 +141,16 @@ class Schematic:
         self.rev = rev
         self.date = date
         self.paper = paper
-        self.uuid = _uid()
+        self.uuid = str(uuid.uuid5(uuid.NAMESPACE_URL, "lichterkette/" + project))
         self.libsyms = {}
         self.items = []
         self.parts = []  # (ref, value, lib_id, footprint, nets)
         self.label_points = {}  # (x,y) -> net
+        self.lcsc = {}  # ref -> LCSC-Teilenummer (für die JLCPCB-BOM)
+
+    def _u(self, *key):
+        """Deterministische UUID: gleiche Eingabe -> gleiche UUID (stabile Verknüpfung Schaltplan <-> Platine)."""
+        return str(uuid.uuid5(uuid.UUID(self.uuid), "/".join(str(k) for k in key)))
 
     def _lib(self, lib_id):
         if lib_id not in self.libsyms:
@@ -170,9 +175,10 @@ class Schematic:
         s = s.replace('"', '\\"').replace("\n", "\\n")
         self.items.append(
             '(text "%s" (exclude_from_sim no) (at %s %s 0) (effects (font (size %s %s) (bold yes)) (justify left bottom)) (uuid "%s"))'
-            % (s, self._fmt(x), self._fmt(y), size, size, _uid()))
+            % (s, self._fmt(x), self._fmt(y), size, size, self._u("text", s)))
 
-    def part(self, ref, lib_id, value, x, y, nets, footprint="", datasheet="", mpn="", dnp=False, on_board=True):
+    def part(self, ref, lib_id, value, x, y, nets, footprint="", datasheet="", mpn="", dnp=False, on_board=True,
+             in_bom=True):
         """
         nets: dict pin_number -> net name | None (= no_connect)
         Alle Pins müssen zugeordnet sein (Prüfung).
@@ -197,18 +203,20 @@ class Schematic:
         ]
         if mpn:
             props.append(self._prop("MPN", mpn, x, y, hide=True))
-        pins = " ".join('(pin "%s" (uuid "%s"))' % (n, _uid()) for n in ls.pins)
+        if ref in self.lcsc:
+            props.append(self._prop("LCSC", self.lcsc[ref], x, y, hide=True))
+        pins = " ".join('(pin "%s" (uuid "%s"))' % (n, self._u("pin", ref, n)) for n in ls.pins)
         self.items.append(
-            '(symbol (lib_id "%s") (at %s %s 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board %s) (dnp %s) (uuid "%s")\n  %s\n  %s\n  (instances (project "%s" (path "/%s" (reference "%s") (unit 1)))))'
-            % (lib_id, self._fmt(x), self._fmt(y), "yes" if on_board else "no",
-               "yes" if dnp else "no", _uid(),
+            '(symbol (lib_id "%s") (at %s %s 0) (unit 1) (exclude_from_sim no) (in_bom %s) (on_board %s) (dnp %s) (uuid "%s")\n  %s\n  %s\n  (instances (project "%s" (path "/%s" (reference "%s") (unit 1)))))'
+            % (lib_id, self._fmt(x), self._fmt(y), "yes" if in_bom else "no", "yes" if on_board else "no",
+               "yes" if dnp else "no", self._u("sym", ref),
                "\n  ".join(props), pins, self.project, self.uuid, ref))
 
         for num, net in nets.items():
             for (px, py, rot) in ls.pins[num]:
                 ax, ay = round(x + px, 4), round(y - py, 4)
                 if net is None:
-                    self.items.append('(no_connect (at %s %s) (uuid "%s"))' % (self._fmt(ax), self._fmt(ay), _uid()))
+                    self.items.append('(no_connect (at %s %s) (uuid "%s"))' % (self._fmt(ax), self._fmt(ay), self._u("nc", ref, num, ax, ay)))
                     continue
                 key = (ax, ay)
                 if key in self.label_points:
@@ -219,9 +227,14 @@ class Schematic:
                 # Label zeigt vom Bauteil weg
                 angle = {0: 180, 180: 0, 90: 270, 270: 90}[rot]
                 just = "right" if angle in (180, 270) else "left"
+                # Globale Labels: Netzname ohne "/"-Präfix, passt 1:1 zu den Netznamen der Platine
                 self.items.append(
-                    '(label "%s" (at %s %s %d) (effects (font (size 1.27 1.27)) (justify %s bottom)) (uuid "%s"))'
-                    % (net, self._fmt(ax), self._fmt(ay), angle, just, _uid()))
+                    '(global_label "%s" (shape passive) (at %s %s %d) (fields_autoplaced yes) '
+                    '(effects (font (size 1.27 1.27)) (justify %s)) (uuid "%s") '
+                    '(property "Intersheetrefs" "${INTERSHEET_REFS}" (at %s %s 0) '
+                    '(effects (font (size 1.27 1.27)) (hide yes))))'
+                    % (net, self._fmt(ax), self._fmt(ay), angle, just, self._u("lbl", ref, num, ax, ay),
+                       self._fmt(ax), self._fmt(ay)))
         self.parts.append((ref, value, lib_id, footprint, dict(nets)))
 
     @staticmethod

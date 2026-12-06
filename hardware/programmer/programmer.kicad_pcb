@@ -150,7 +150,7 @@
 				)
 			)
 		)
-		(path "/3da2aea7-1d82-4b4a-8fe3-c662522cb8c3")
+		(path "/0b06eee8-aad5-567e-9eaa-575e7697f167")
 		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
@@ -264,7 +264,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.onsemi.com/pdf/datasheet/pzt3904-d.pdf"
 			(at 0 0 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -298,7 +298,19 @@
 				)
 			)
 		)
-		(path "/238f9e7c-8378-4825-ad99-256f9314995f")
+		(property "LCSC" "C20526"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "cdc66f74-c223-4e6e-80e7-57230dddfde9")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
+		(path "/a8418c6a-e605-5610-8d65-2cff5d941f74")
 		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
@@ -666,7 +678,7 @@
 				)
 			)
 		)
-		(path "/416315fa-453e-46cc-b9dd-eb8c320d4027")
+		(path "/df45eab8-5c32-5594-88f5-90170e9db87f")
 		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
@@ -780,7 +792,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://datasheet.lcsc.com/szlcsc/Jiangsu-Qin-Heng-CH340C_C84681.pdf"
 			(at 0 0 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -814,7 +826,31 @@
 				)
 			)
 		)
-		(path "/9569c94e-c0a2-4f10-9727-92e22d69ffb4")
+		(property "LCSC" "C84681"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "59d60e03-bf6b-4de5-81fa-f22975272fdf")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "WCH CH340C"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "ae5a5e82-2d0a-46e9-9f0a-f0c88c319ccb")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
+		(path "/74e58d8b-8f51-5033-983f-9f7eb02da3b6")
 		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
@@ -1223,7 +1259,19 @@
 				)
 			)
 		)
-		(path "/47d9774a-7eec-4d9c-a939-774b394b713f")
+		(property "MPN" "6x Pogo-Pin P50 (Ø 0,68 mm)"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "c44d09ab-882d-4138-8c41-f4974dc1ca5b")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
+		(path "/a14768ff-8cbf-5457-8eb6-f1c624999870")
 		(attr through_hole)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_rect
@@ -1367,7 +1415,7 @@
 				)
 			)
 		)
-		(path "/9d174954-72a2-4776-86e3-60e631be3ca5")
+		(path "/07bb3d75-c704-5855-8868-df8e027c82fb")
 		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
@@ -1515,7 +1563,7 @@
 				)
 			)
 		)
-		(path "/4e673fec-477e-4b3d-85f9-1eadd9c50c72")
+		(path "/5036c736-4633-598f-8d24-c0fdded9d47a")
 		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
@@ -1663,7 +1711,7 @@
 				)
 			)
 		)
-		(path "/fba02f71-e9c3-4408-88c6-d4054606bf27")
+		(path "/c34c0210-2b80-5d11-a2a7-8aafe00dd9e4")
 		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
@@ -1811,7 +1859,7 @@
 				)
 			)
 		)
-		(path "/e9d2d636-ce61-4ec5-a56b-4d193726cb58")
+		(path "/88990149-372b-54b0-ba37-2015fee06223")
 		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
@@ -1925,7 +1973,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.onsemi.com/pdf/datasheet/pzt3904-d.pdf"
 			(at 0 0 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -1959,7 +2007,19 @@
 				)
 			)
 		)
-		(path "/d625f0d8-3293-41c3-b001-e4e2c4a41d61")
+		(property "LCSC" "C20526"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "fbf4f443-9741-4dbb-9445-6be95a7c214e")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
+		(path "/6881c112-29a6-578b-8dd1-07ae6859c246")
 		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
@@ -2327,7 +2387,7 @@
 				)
 			)
 		)
-		(path "/a5d8675f-74e5-4601-8be8-f6d454e5a862")
+		(path "/17804f4a-6971-5f08-a1eb-f897cd1ba9eb")
 		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
@@ -2475,7 +2535,7 @@
 				)
 			)
 		)
-		(path "/ae977eaa-3901-4323-a999-82da84186c55")
+		(path "/7ec1fe4e-0d4b-5e8b-8caa-8117ed5e9b00")
 		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
@@ -2623,7 +2683,7 @@
 				)
 			)
 		)
-		(path "/0e78b5ab-40da-444b-b2a4-35f9f81b9aca")
+		(path "/7c0e1497-9377-5569-8655-1048cba6aaba")
 		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
@@ -2737,7 +2797,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.diodes.com/assets/Datasheets/AP2112.pdf"
 			(at 0 0 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -2771,7 +2831,31 @@
 				)
 			)
 		)
-		(path "/2fb95082-832f-4ba4-a717-f06f85eb0392")
+		(property "LCSC" "C51118"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "db587a2b-78d6-43dc-803b-cd891b2245b3")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "Diodes AP2112K-3.3TRG1"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "61a1b765-a271-4ab9-9914-e474bd422059")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
+		(path "/49d14c56-cf9b-52b5-a8e0-d5c8ddceb999")
 		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
@@ -3155,7 +3239,7 @@
 				)
 			)
 		)
-		(path "/60436630-bca7-4ac8-867b-2f42e77e6432")
+		(path "/a828a4c4-f1ec-585f-ae73-b6e1e9129a70")
 		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
@@ -3318,7 +3402,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.usb.org/sites/default/files/documents/usb_type-c.zip"
 			(at 0 0 90)
 			(unlocked yes)
 			(layer "F.Fab")
@@ -3344,7 +3428,31 @@
 				)
 			)
 		)
-		(path "/71600b71-8bfb-4e7d-a3a3-c682f485e94b")
+		(property "LCSC" "C165948"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "e3ad4085-3370-4594-9cf0-efd4f4589ca4")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "HRO TYPE-C-31-M-12"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "d50c4585-c9d1-4e73-8db0-565e0022371d")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
+		(path "/1aa2f129-fcd6-55eb-a6f0-798755c3e3c5")
 		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
@@ -3746,7 +3854,7 @@
 				)
 			)
 		)
-		(path "/639024c9-eaab-4fae-927e-91811294e8f7")
+		(path "/4fa20889-1001-5ed5-b9a5-023429f8f635")
 		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
@@ -3886,7 +3994,7 @@
 				)
 			)
 		)
-		(path "/865073bf-d632-413c-8770-b018e9c0463f")
+		(path "/84de8fec-48d0-5847-a950-0aa58feeedbc")
 		(zone_connect 1)
 		(attr exclude_from_pos_files exclude_from_bom allow_soldermask_bridges)
 		(duplicate_pad_numbers_are_jumpers no)
@@ -4158,7 +4266,7 @@
 				)
 			)
 		)
-		(path "/d50dd33a-663c-456f-8461-c43bb04b53c0")
+		(path "/90e43ea2-1811-561d-b3de-9f3966c3ee74")
 		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
@@ -4306,7 +4414,7 @@
 				)
 			)
 		)
-		(path "/d9b7432f-cc0f-4d23-8d5e-70fb4341b47c")
+		(path "/9176d99a-71d4-520c-9ae4-c6ecf612a274")
 		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line

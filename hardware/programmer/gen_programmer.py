@@ -29,6 +29,15 @@ def g(n):
 sch = Schematic("programmer", "Lichterkette Programmierboard (USB-UART + Pogo)", rev="0.1", date="2026-12-06")
 
 
+sch.lcsc = {
+    "J1": "C165948",   # HRO TYPE-C-31-M-12
+    "U1": "C84681",    # CH340C
+    "U2": "C51118",    # AP2112K-3.3TRG1
+    "Q1": "C20526",    # MMBT3904
+    "Q2": "C20526",
+}
+
+
 def R(ref, val, x, y, a, b, fp=R0402):
     sch.part(ref, "Device:R", val, x, y, {"1": a, "2": b}, footprint=fp)
 
@@ -90,7 +99,7 @@ sch.part("J2", "Connector_Generic:Conn_02x03_Odd_Even", "Pogo 2x3", g(108), g(58
          {"1": "T_3V3", "2": "GND", "3": "T_TX", "4": "T_RX", "5": "T_EN", "6": "T_BOOT"},
          footprint="lichterkette:Pogo_Pins_2x3_P1.27mm_Mirrored", mpn="6x Pogo-Pin P50 (Ø 0,68 mm)")
 sch.part("JP1", "Jumper:SolderJumper_2_Open", "3V3 zur Kette", g(100), g(70),
-         {"1": "+3V3", "2": "T_3V3"}, footprint="Jumper:SolderJumper-2_P1.3mm_Open_RoundedPad1.0x1.5mm")
+         {"1": "+3V3", "2": "T_3V3"}, footprint="Jumper:SolderJumper-2_P1.3mm_Open_RoundedPad1.0x1.5mm", in_bom=False)
 
 sch.save(OUT)
 print("geschrieben:", os.path.normpath(OUT), "-", len(sch.parts), "Bauteile")
