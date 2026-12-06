@@ -4,16 +4,17 @@ Akku-Lichterkette mit ESP32-C6. Alle Ketten im WLAN lassen sich über **eine** A
 (Android + iOS) steuern: an/aus, dimmen, Effekte, Timer und Akkustand. Es gibt keinen
 Server und keine Cloud.
 
-- **Hardware:** eigene Platine (25 × 15 mm) im originalen Batteriekasten, 2× NiMH AA, Laden über USB-C
+- **Hardware:** eigene Platine (25 × 15 mm, 4 Lagen) im originalen Batteriekasten, 2× NiMH AA, Laden über USB-C
 - **Firmware:** ESP-IDF, WLAN mit automatischem Light-Sleep, lokale HTTP/JSON-API, mDNS
-- **App:** Flutter (folgt)
+- **App:** Flutter (folgt); bis dahin `tools/lkctl.py` (Kommandozeile)
 
 ## Struktur
 
 ```
 docs/api.md      Schnittstellen-Spezifikation (Grundlage für Firmware und App)
 firmware/        ESP-IDF-Projekt für den ESP32-C6
-hardware/        Hardware-Konzept, später KiCad
+hardware/        KiCad-Projekte (Lichterkette + Programmierboard), Fertigungsdaten für JLCPCB
+tools/lkctl.py   Ketten per Kommandozeile steuern, koppeln, OTA
 app/             Flutter-App (folgt)
 ```
 
@@ -32,8 +33,8 @@ cmd /c mklink /J C:\esp\lk "<Pfad zu diesem Repo>"
 Danach:
 
 ```powershell
-.irmware\idf.ps1 build
-.irmware\idf.ps1 -p COM5 flash monitor
+.\firmware\idf.ps1 build
+.\firmware\idf.ps1 -p COM5 flash monitor
 ```
 
 ### Manuell (Linux/macOS)
@@ -45,28 +46,31 @@ cd firmware
 idf.py set-target esp32c6
 idf.py menuconfig     # Lichterkette -> Pins, Akku; zum Testen ggf. feste WLAN-Daten
 idf.py build
-idf.py -p COM5 flash monitor   # USB-UART-Adapter (3,3 V) an die Pads TXD0/RXD0/GND/3V3
+idf.py -p COM5 flash monitor   # Programmierboard (USB-UART) über die Pogo-Pads
 ```
 
 Die Platine hat eine reine Lade-USB-C-Buchse ohne Datenleitungen (Platz). Das **erste** Flashen
-läuft über die UART-Pads: BOOT auf GND halten und dabei EN kurz auf GND ziehen (Reset).
-Alle weiteren Updates laufen per WLAN (`POST /api/v1/ota`).
+läuft über das Programmierboard (`hardware/programmer`) und die 6 Pogo-Pads an der Unterseite;
+Reset und Bootmodus schaltet es automatisch. Alle weiteren Updates laufen per WLAN
+(`python tools/lkctl.py <kette> ota <datei.bin>`).
 
 Zum Entwickeln reicht ein **ESP32-C6-DevKitC-1** oder **Seeed XIAO ESP32-C6**. Die Pins
 lassen sich unter `menuconfig → Lichterkette → Pins` anpassen.
 
 Bei jedem Push baut GitHub Actions die Firmware (`.github/workflows/firmware.yml`).
 
-## Schnelltest mit curl (ungekoppelte Kette)
+## Steuern ohne App
 
 ```powershell
-curl http://lichter-xxxxxx.local/api/v1/state
-curl -X POST http://lichter-xxxxxx.local/api/v1/state -d '{\"on\":true,\"brightness\":40}'
-curl -X POST http://lichter-xxxxxx.local/api/v1/state -d '{\"effect\":{\"type\":\"breathe\",\"period_ms\":3000}}'
+python tools/lkctl.py genkey                              # Haushaltsschlüssel (einmalig)
+python tools/lkctl.py lichter-xxxxxx.local pair           # Kette im Kopplungsfenster (Dreifachklick)
+python tools/lkctl.py lichter-xxxxxx.local on --brightness 40
+python tools/lkctl.py lichter-xxxxxx.local effect breathe --period 3000
+python tools/lkctl.py lichter-xxxxxx.local state          # inkl. Akkustand
 ```
 
 Sobald eine Kette gekoppelt ist, müssen alle `POST`/`PUT`-Anfragen signiert sein
-(siehe [docs/api.md](docs/api.md#3-authentifizierung)).
+(siehe [docs/api.md](docs/api.md#3-authentifizierung)); `lkctl` erledigt das automatisch.
 
 ## Taster
 
