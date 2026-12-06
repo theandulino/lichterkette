@@ -35,6 +35,16 @@ sch.lcsc = {
     "U2": "C51118",    # AP2112K-3.3TRG1
     "Q1": "C20526",    # MMBT3904
     "Q2": "C20526",
+    # Passive fest zuordnen (sonst wählt der JLCPCB-Abgleich 01005 statt 0402)
+    "C1": "C19702",                    # 10u 0603 10V X5R
+    "C2": "C52923", "C3": "C52923",    # 1u 0402 25V X5R (CL05A105KA5NQNC)
+    "C4": "C1525",                     # 100n 0402 16V X7R (CL05B104KO5NNNC)
+    "R1": "C25905", "R2": "C25905",    # 5.1k 0402 1%
+    "R3": "C25744", "R4": "C25744",    # 10k 0402 1%
+    "R5": "C11702",                    # 1k 0402 1%
+    "R6": "C25117", "R7": "C25117",    # 470R 0402 1%
+    "R8": "C17168",                    # 0R 0402
+    "D1": "C72043",                    # LED grün 0603 (Everlight 19-217/GHC)
 }
 
 
@@ -71,7 +81,7 @@ sch.part("U2", "Regulator_Linear:AP2112K-3.3", "AP2112K-3.3", g(20), g(50),
 C("C2", "1u", g(8), g(52), "VBUS", "GND")
 C("C3", "1u", g(32), g(52), "+3V3", "GND")
 R("R5", "1k", g(38), g(48), "+3V3", "LED_A")
-sch.part("D1", "Device:LED", "grün", g(44), g(52), {"1": "GND", "2": "LED_A"},
+sch.part("D1", "Device:LED", "LED green", g(44), g(52), {"1": "GND", "2": "LED_A"},
          footprint="LED_SMD:LED_0603_1608Metric")
 
 # --- USB-UART

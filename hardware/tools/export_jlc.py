@@ -35,6 +35,14 @@ LAYERS = "F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts"
 SKIP_FP = ("TestPoint", "Prog_Pogo", "Pogo_Pins", "SolderJumper")
 
 
+def ascii_only(text):
+    """JLCPCB liest die CSV nicht als UTF-8 (aus "grün" wird "gr眉n") -> nur ASCII schreiben."""
+    for a, b in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("Ä", "Ae"), ("Ö", "Oe"), ("Ü", "Ue"),
+                 ("ß", "ss"), ("Ω", "R"), ("µ", "u"), ("°", "deg")):
+        text = text.replace(a, b)
+    return text.encode("ascii", "replace").decode("ascii")
+
+
 def run(args):
     r = subprocess.run(args, capture_output=True, text=True)
     if r.returncode != 0:
@@ -87,7 +95,7 @@ def main(name):
         w = csv.writer(f)
         w.writerow(["Comment", "Designator", "Footprint", "LCSC Part #"])
         for (value, fp, lcsc), refs in sorted(groups.items(), key=lambda g: refkey(sorted(g[1], key=refkey)[0])):
-            w.writerow([value, ",".join(sorted(refs, key=refkey)), fp, lcsc])
+            w.writerow([ascii_only(value), ",".join(sorted(refs, key=refkey)), fp, lcsc])
 
     # CPL aus der Platine
     pos = os.path.join(tempfile.gettempdir(), "lk_jlc_pos.csv")
