@@ -643,19 +643,38 @@ function fx(type, p) {
   if (type === 'blink') return p < 0.5 ? [1, 1] : [0, 0];
   return [1, 1];
 }
+// Wie die Firmware (LEDC-Hardware-Fade, Standard 400 ms): Helligkeit, An/Aus und Effektwechsel
+// werden weich überblendet statt zu springen.
+const FADE_MS = 400;
+let env = 0, lastT = 0, curFx = null, oldFx = null, mixT = 0;
+function wave(e, t) {
+  const period = Math.max(200, e.period_ms || 4000);
+  const ph = e.type === 'static' ? 0 : (((t - (e.start || 0)) % period) + period) % period / period;
+  return fx(e.type, ph);
+}
 function frame() {
   if (st) {
-    const t = Date.now();
+    const t = Date.now(), dt = lastT ? Math.min(t - lastT, 100) : 0;
+    lastT = t;
     let a = 0, b = 0;
+    // Hüllkurve: Ziel = Helligkeit (oder 0 bei aus), exponentiell angenähert (~95 % nach FADE_MS)
+    const lim = st.battery.low ? 0.3 : 1;
+    const target = (st.on && !st.sleep) ? Math.min(st.brightness / 100, lim) : 0;
+    env += (target - env) * (1 - Math.exp(-3 * dt / FADE_MS));
+    // Effektwechsel überblenden
+    const key = JSON.stringify(st.effect);
+    if (!curFx || JSON.stringify(curFx) !== key) {
+      oldFx = curFx; curFx = JSON.parse(key); mixT = t;
+    }
+    const w = oldFx ? Math.min(1, (t - mixT) / FADE_MS) : 1;
+    let [na, nb] = wave(curFx, t);
+    if (w < 1) {
+      const [oa, ob] = wave(oldFx, t);
+      na = oa + (na - oa) * w; nb = ob + (nb - ob) * w;
+    }
     if (st.identify) { a = b = (Math.floor(t / 250) % 2) ? 0 : 1; }
     else if (st.show_level) { a = b = (Math.floor(t / 350) % 2) ? 0 : 1; }
-    else if (st.on && !st.sleep) {
-      const e = st.effect, period = Math.max(200, e.period_ms || 4000);
-      const ph = e.type === 'static' ? 0 : (((t - (e.start || 0)) % period) + period) % period / period;
-      [a, b] = fx(e.type, ph);
-      const lim = st.battery.low ? 0.3 : 1, base = st.brightness / 100;
-      a = Math.min(base * a, lim); b = Math.min(base * b, lim);
-    }
+    else { a = env * na; b = env * nb; }
     const anti = st.info.chain === 'antiparallel';
     for (let i = 0; i < N; i++) {
       const v = (anti && i % 2) ? b : a;          // antiparallel: jede zweite LED ist Hälfte B
@@ -686,7 +705,7 @@ document.querySelectorAll('[data-a]').forEach(b => b.onclick = () =>
   fetch('/emu/button', {method: 'POST', body: JSON.stringify({action: b.dataset.a})}).then(poll));
 document.getElementById('usb').onclick = () =>
   fetch('/emu/usb', {method: 'POST', body: JSON.stringify({on: !(st && st.battery.usb)})}).then(poll);
-setInterval(poll, 700); poll(); frame();
+setInterval(poll, 250); poll(); frame();
 </script></body></html>
 """
 
