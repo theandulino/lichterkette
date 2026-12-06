@@ -21,7 +21,13 @@ Ohne `TELEMETRY_URL` beim App-Build ist die Funktion komplett aus: keine Frage, 
 |---|---|
 | `server.py` | Statistik-Server (`POST /v1/ping`, `GET /v1/stats` mit Passwort) |
 | `lichterkette-telemetry.service` | systemd-Dienst (eigener Benutzer, abgeschottet) |
-| `nginx.conf` | `location`-Block für deine bestehende nginx-Seite |
+| `nginx.conf` | nginx-Seite für eine eigene Subdomain (HTTPS, Rate-Limit, keine Logs) |
+
+## Aktueller Betrieb
+
+Läuft auf dem Hetzner-VPS unter **https://lichterkette.infinisync.at** (eigene Subdomain, DNS-Eintrag
+ohne Cloudflare-Proxy, Zertifikat von Let's Encrypt mit automatischer Verlängerung).
+Das Passwort für `/v1/stats` steht auf dem Server in `/etc/lichterkette-telemetry.env`.
 
 ## Einrichten auf dem Server (Debian/Ubuntu, einmalig)
 
@@ -49,8 +55,10 @@ sudo systemctl enable --now lichterkette-telemetry
 systemctl status lichterkette-telemetry --no-pager      # sollte "active (running)" zeigen
 ```
 
-Dann den Inhalt von `/tmp/nginx.conf` in den `server { … }`-Block deiner Domain einfügen
-(z. B. in `/etc/nginx/sites-available/<deine-seite>`) und nginx neu laden:
+Dann eine Subdomain anlegen (DNS: A-Eintrag auf die Server-IP; bei Cloudflare **„DNS only“**,
+sonst laufen alle Pings über Cloudflare) und `/tmp/nginx.conf` als eigene Seite einrichten. Die
+Schritte stehen oben in der Datei: Rate-Limit-Zone anlegen, HTTP-Block aktivieren, Zertifikat mit
+`certbot certonly --webroot` holen, HTTPS-Block aktivieren, dann:
 
 ```bash
 sudo nginx -t && sudo systemctl reload nginx
@@ -59,20 +67,20 @@ sudo nginx -t && sudo systemctl reload nginx
 Test vom PC aus (muss `204` liefern):
 
 ```powershell
-curl.exe -s -o NUL -w "%{http_code}" -X POST -d '{\"id\":\"00000000000000000000000000000000\",\"app\":\"0.0.0\",\"platform\":\"android\",\"chains\":0,\"fw\":[]}' https://<deine-domain>/lichterkette/v1/ping
+curl.exe -s -o NUL -w "%{http_code}" -X POST -d '{\"id\":\"00000000000000000000000000000000\",\"app\":\"0.0.0\",\"platform\":\"android\",\"chains\":0,\"fw\":[]}' https://<domain>/v1/ping
 ```
 
 ## URL in die App bauen
 
 - **GitHub-Release:** Repo → Settings → Secrets and variables → Actions → **Variables** →
-  `TELEMETRY_URL` = `https://<deine-domain>/lichterkette`. Die Workflows bauen sie automatisch ein.
-- **Lokal:** `flutter build apk --release --dart-define=TELEMETRY_URL=https://<deine-domain>/lichterkette`
+  `TELEMETRY_URL` = `https://lichterkette.infinisync.at`. Die Workflows bauen sie automatisch ein.
+- **Lokal:** `flutter build apk --release --dart-define=TELEMETRY_URL=https://lichterkette.infinisync.at`
 
 ## Auswerten
 
 ```powershell
 $env:LK_STATS_TOKEN = "<Passwort aus /etc/lichterkette-telemetry.env>"
-python tools/stats.py --telemetry https://<deine-domain>/lichterkette
+python tools/stats.py --telemetry https://lichterkette.infinisync.at
 ```
 
 Zeigt aktive Installationen (30 Tage, pro Tag, pro Monat), Anzahl Ketten, App- und

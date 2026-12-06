@@ -2,7 +2,7 @@
 """Nutzungszahlen: Downloads der GitHub-Releases und (optional) die anonyme App-Statistik.
 
   python tools/stats.py                                   # Downloads pro Release und Datei
-  python tools/stats.py --telemetry https://<domain>/lichterkette # zusätzlich aktive Installationen
+  python tools/stats.py --telemetry https://lichterkette.infinisync.at # zusätzlich aktive Installationen
 
 Öffentliches Repo: kein Token nötig. Privates Repo: Umgebungsvariable GITHUB_TOKEN mit
 einem eigenen Token (nur Leserecht "Contents") setzen.
@@ -81,7 +81,7 @@ def main():
         stream.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo", default="theandulino/lichterkette")
-    ap.add_argument("--telemetry", metavar="URL", help="URL des Statistik-Servers, z. B. https://deine-domain/lichterkette")
+    ap.add_argument("--telemetry", metavar="URL", help="URL des Statistik-Servers, z. B. https://lichterkette.infinisync.at")
     ap.add_argument("--no-downloads", action="store_true")
     a = ap.parse_args()
     if not a.no_downloads:
