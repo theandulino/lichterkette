@@ -1,0 +1,19 @@
+Lichterkette - Hardware (Platine Lichterkette und Programmierboard)
+
+Copyright (c) 2026 theandulino
+
+SPDX-License-Identifier: CERN-OHL-P-2.0
+
+Die Hardware-Dateien in diesem Ordner (KiCad-Schaltpläne und -Layouts, Footprints,
+Fertigungsdaten in production/, Vorschaubilder in preview/) sind unter der
+CERN Open Hardware Licence Version 2 - Permissive lizenziert, siehe LICENSE.
+
+Ausnahme: Die Python-Skripte in tools/ und die Generator-Skripte (gen_*.py) sind
+Software und stehen unter der MIT-Lizenz (../LICENSE).
+
+Bauteil-Symbole und -Footprints aus den KiCad-Standardbibliotheken stehen unter
+deren eigener Lizenz (CC-BY-SA 4.0 mit Ausnahme für erzeugte Designs).
+
+Source location: https://github.com/theandulino/lichterkette
+
+This design is provided 'as is' without any warranty, see section 5 of LICENSE.

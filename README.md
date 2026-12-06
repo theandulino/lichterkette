@@ -99,3 +99,12 @@ Sobald eine Kette gekoppelt ist, müssen alle `POST`/`PUT`-Anfragen signiert sei
 | 1–3 s | Nächster Effekt |
 | 3–10 s | Aus (Deep-Sleep, ersetzt den Schiebeschalter); kurzer Druck schaltet wieder ein |
 | ≥ 10 s | Werksreset |
+
+## Lizenz
+
+- **Software** (Firmware, App, Tools, Doku, Generator-Skripte): [MIT](LICENSE)
+- **Hardware** (KiCad-Projekte, Fertigungsdaten in `hardware/`): [CERN-OHL-P-2.0](hardware/LICENSE), siehe [hardware/NOTICE](hardware/NOTICE)
+
+Nachbauen, ändern und weitergeben ist erlaubt, auch kommerziell. Bedingung ist, dass der
+Copyright- und Lizenzhinweis erhalten bleibt. Es gibt keine Gewährleistung: Nachbau und Laden der
+Akkus erfolgen auf eigene Verantwortung.
