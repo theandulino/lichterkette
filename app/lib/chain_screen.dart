@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'api.dart';
+import 'battery_section.dart';
 import 'devices.dart';
 import 'widgets.dart';
 
@@ -115,20 +116,7 @@ class _ChainScreenState extends State<ChainScreen> {
                   ),
                 const Divider(),
                 // --- Akku
-                Text('Akku', style: Theme.of(context).textTheme.titleMedium),
-                ListTile(
-                  leading: BatteryChip(s.battery),
-                  title: Text(s.battery.charging
-                      ? 'Lädt'
-                      : s.battery.full
-                          ? 'Voll (USB)'
-                          : s.battery.usb
-                              ? 'USB angeschlossen'
-                              : s.battery.low
-                                  ? 'Akku schwach: Helligkeit begrenzt'
-                                  : 'Akkubetrieb'),
-                  subtitle: Text('${(s.battery.mv / 1000).toStringAsFixed(2)} V (2 Zellen)'),
-                ),
+                BatterySection(chain: chain),
               ],
               const Divider(),
               // --- Timer
@@ -269,7 +257,7 @@ class _ChainScreenState extends State<ChainScreen> {
     final t = index == null ? LkTimer() : LkTimer.fromJson(_timers![index].toJson());
     final result = await showDialog<LkTimer>(
       context: context,
-      builder: (ctx) => _TimerDialog(timer: t, antiparallel: chain.antiparallel),
+      builder: (ctx) => TimerDialog(timer: t, antiparallel: chain.antiparallel),
     );
     if (result == null) {
       return;
@@ -329,16 +317,16 @@ Future<bool> confirmRemoveChain(BuildContext context, Chain chain) async {
   return true;
 }
 
-class _TimerDialog extends StatefulWidget {
-  const _TimerDialog({required this.timer, required this.antiparallel});
+class TimerDialog extends StatefulWidget {
+  const TimerDialog({super.key, required this.timer, required this.antiparallel});
   final LkTimer timer;
   final bool antiparallel;
 
   @override
-  State<_TimerDialog> createState() => _TimerDialogState();
+  State<TimerDialog> createState() => _TimerDialogState();
 }
 
-class _TimerDialogState extends State<_TimerDialog> {
+class _TimerDialogState extends State<TimerDialog> {
   late LkTimer t = widget.timer;
 
   TimeOfDay _parse(String s) {

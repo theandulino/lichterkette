@@ -2,10 +2,13 @@
 
 Findet alle Ketten im WLAN (mDNS `_lichter._tcp`) und steuert sie über die lokale API ([docs/api.md](../docs/api.md)).
 
-- **Liste** nach Gruppen: an/aus, Helligkeit, Akkustand (mit Ladeanzeige)
+- **Liste** nach Gruppen: an/aus, Helligkeit, Akkustand mit Ladeanzeige, Restlaufzeit bzw. „voll in …“
 - **Gruppen** gemeinsam schalten, dimmen und mit synchronem Effekt (gleiche Startzeit) starten
-- **Detailansicht:** Effekte + Tempo, Akku (Spannung, USB, Laden), Timer (Wochentage, Helligkeit, Effekt),
-  Name/Gruppe, Kettentyp, Identifizieren, Koppeln, Neustart
+- **Globale Timer** (Wecker-Symbol in der Gruppenzeile): ein Timer für alle Ketten bzw. die ganze Gruppe;
+  anlegen, ändern, pausieren und löschen wirkt auf allen Ketten
+- **Detailansicht:** Effekte + Tempo, Akku (Spannung, mAh, Strom, Restlaufzeit jetzt / bei 100 % / aus,
+  Ladezeit bis voll mit Uhrzeit, Laufzeit-Rechner, Akkukapazität einstellbar), Timer (Wochentage,
+  Helligkeit, Effekt), Name/Gruppe, Kettentyp, Identifizieren, Koppeln, Neustart, Entfernen
 - **Haushaltsschlüssel** (32 Byte) im sicheren Speicher; Befehle werden per HMAC-SHA256 signiert.
   Für ein zweites Handy den Schlüssel unter Einstellungen kopieren und dort übernehmen.
 - **Neue Kette:** WLAN per Bluetooth mit der Espressif-App „ESP BLE Provisioning“ einrichten

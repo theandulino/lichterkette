@@ -29,10 +29,11 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-FW = "0.1.0-emu"
+FW = "0.2.0-emu"
 STATE_DIR = os.path.join(os.path.expanduser("~"), ".lichterkette-emu")
-CAP_MAH = 2000.0
+CAP_MAH = 2000.0   # Standard-Kapazität einer Zelle, per config "capacity_mah" änderbar
 CHG_MA = 250.0
+BASE_MA, LED_MA, V_OUT, BOOST_EFF, CHARGE_EFF = 4.0, 40.0, 3.3, 0.85, 0.8   # wie Kconfig / lk_battery.c
 EFFECTS = ("static", "breathe", "blink", "alternate")
 # Ruhespannung 2 NiMH-Zellen (mV) <-> % (wie lk_battery.c)
 CURVE = [(2760, 100), (2700, 95), (2660, 90), (2620, 80), (2590, 70), (2560, 60), (2530, 50),
@@ -79,7 +80,8 @@ class Chain:
         self.speed = speed
         self.lock = threading.Lock()
         self.cfg = {"name": name, "group": group, "chain": chain_type,
-                    "tz": "CET-1CEST,M3.5.0,M10.5.0/3", "low_mv": 2300, "cutoff_mv": 2100}
+                    "tz": "CET-1CEST,M3.5.0,M10.5.0/3", "low_mv": 2300, "cutoff_mv": 2100,
+                    "capacity_mah": int(CAP_MAH)}
         self.on = False
         self.brightness = 50
         self.effect = {"type": "static", "period_ms": 4000, "start": now_ms()}
@@ -88,7 +90,7 @@ class Chain:
         self.load()
         self.pair_until = time.time() + 600 if self.key is None else 0  # wie nach der BLE-Einrichtung
         self.recent = []
-        self.mah = CAP_MAH * battery / 100.0
+        self.mah = self.cap() * battery / 100.0
         self.usb = False
         self.charge_done = False
         self.off_sleep = False      # Soft-Off / Unterspannung (Deep-Sleep)
@@ -118,12 +120,32 @@ class Chain:
             json.dump({"key": self.key.hex() if self.key else None, "cfg": self.cfg, "timers": self.timers}, f)
 
     # ---------- Simulation ----------
-    def load_fraction(self):
-        if not self.on or self.off_sleep:
+    def cap(self):
+        return float(self.cfg.get("capacity_mah", CAP_MAH))
+
+    def expected_load(self, on, brightness, fx_type, low=False):
+        """Mittleres Tastverhältnis über eine Effektperiode (wie lk_led_expected_load)."""
+        if not on or brightness == 0:
             return 0.0
-        b = min(self.brightness / 100.0, 0.3 if self.battery()["low"] else 1.0)
-        avg = {"static": 1.0, "breathe": 0.55, "blink": 0.5, "alternate": 0.5}.get(self.effect["type"], 1.0)
-        return (b ** 2.2) * avg
+        lim, base = (0.3 if low else 1.0), brightness / 100.0
+        n = 1 if fx_type == "static" else 64
+        tot = 0.0
+        for i in range(n):
+            a, b = fx_value(fx_type, (i + 0.5) / n)
+            pa, pb = min(base * a, lim), min(base * b, lim)
+            tot += pa ** 2.2 if self.cfg["chain"] == "single" else (pa ** 2.2 + pb ** 2.2) / 2
+        return tot / n
+
+    def load_fraction(self, low=None):
+        if self.off_sleep:
+            return 0.0
+        if low is None:
+            low = self.battery()["low"]
+        return self.expected_load(self.on, self.brightness, self.effect["type"], low)
+
+    def bat_ma(self, load):
+        v = pct_to_mv(self.mah / self.cap() * 100) / 1000.0
+        return (BASE_MA + load * LED_MA) * V_OUT / (max(v, 1.8) * BOOST_EFF)
 
     def tick(self):
         t = time.time()
@@ -131,32 +153,43 @@ class Chain:
         self.last_tick = t
         if self.usb:
             if not self.charge_done:
-                self.mah += CHG_MA * 0.8 * dt_h
-                if self.mah >= CAP_MAH:
-                    self.mah, self.charge_done = CAP_MAH, True
+                self.mah += CHG_MA * CHARGE_EFF * dt_h
+                if self.mah >= self.cap():
+                    self.mah, self.charge_done = self.cap(), True
         else:
-            i_out = 4.0 + self.load_fraction() * 40.0          # mA an 3,3 V
-            v = pct_to_mv(self.mah / CAP_MAH * 100) / 1000.0
-            self.mah -= i_out * 3.3 / (max(v, 1.8) * 0.85) * dt_h
+            self.mah -= self.bat_ma(self.load_fraction()) * dt_h
             if self.mah <= 0:
                 self.mah = 0.0
             if self.battery()["mv"] < self.cfg["cutoff_mv"]:
                 self.on = False
                 self.off_sleep = True                         # Unterspannung: Deep-Sleep bis USB
-        if self.usb and self.off_sleep and self.mah > 0.05 * CAP_MAH:
+        if self.usb and self.off_sleep and self.mah > 0.05 * self.cap():
             self.off_sleep = False                            # USB weckt auf
 
-    def battery(self):
-        pct = int(round(self.mah / CAP_MAH * 100))
+    def battery(self, estimates=False):
+        pct = int(round(self.mah / self.cap() * 100))
         mv = pct_to_mv(pct) + (60 if self.usb and not self.charge_done else 0)
-        return {"mv": mv, "pct": pct, "usb": self.usb, "charging": self.usb and not self.charge_done,
-                "full": self.usb and self.charge_done, "low": (not self.usb) and mv < self.cfg["low_mv"]}
+        charging = self.usb and not self.charge_done
+        b = {"mv": mv, "pct": pct, "usb": self.usb, "charging": charging,
+             "full": self.usb and self.charge_done, "low": (not self.usb) and mv < self.cfg["low_mv"]}
+        if estimates:   # wie lk_battery_estimate()
+            load = self.load_fraction(b["low"])
+            mins = lambda mah, ma: int(round(mah / ma * 60)) if ma > 0.01 else None
+            b.update(mah=int(round(self.mah)), capacity_mah=int(self.cap()),
+                     ma=int(CHG_MA) if charging else (0 if self.usb else -int(round(self.bat_ma(load)))),
+                     runtime_min=mins(self.mah, self.bat_ma(load)),
+                     runtime_max_min=mins(self.mah, self.bat_ma(self.expected_load(True, 100, "static", b["low"]))),
+                     runtime_off_min=mins(self.mah, self.bat_ma(0.0)))
+            if charging:
+                b["charge_min"] = mins(self.cap() - self.mah, CHG_MA * CHARGE_EFF)
+            b = {k: v for k, v in b.items() if v is not None}
+        return b
 
     def state_json(self):
         fx = {"type": self.effect["type"]}
         if fx["type"] != "static":
             fx.update(period_ms=self.effect["period_ms"], start=self.effect["start"])
-        return {"on": self.on, "brightness": self.brightness, "effect": fx, "battery": self.battery()}
+        return {"on": self.on, "brightness": self.brightness, "effect": fx, "battery": self.battery(True)}
 
     def info_json(self):
         return {"id": self.id, "name": self.cfg["name"], "group": self.cfg["group"], "fw": FW, "api": 1,
@@ -330,13 +363,15 @@ def make_handler(chain):
                         c["chain"] = j["chain"]
                         if c["chain"] == "single" and chain.effect["type"] == "alternate":
                             chain.effect["type"] = "static"
-                    for k, lo, hi in (("low_mv", 2100, 2600), ("cutoff_mv", 1900, 2400)):
+                    for k, lo, hi in (("low_mv", 2100, 2600), ("cutoff_mv", 1900, 2400), ("capacity_mah", 500, 3000)):
                         if k in j:
                             if not isinstance(j[k], int) or not lo <= j[k] <= hi:
                                 raise ApiError(400, "invalid_value", "invalid config")
                             c[k] = j[k]
                     if c["cutoff_mv"] >= c["low_mv"]:
                         raise ApiError(400, "invalid_value", "invalid config")
+                    if c["capacity_mah"] != chain.cfg.get("capacity_mah"):
+                        chain.mah *= c["capacity_mah"] / chain.cap()   # Prozentwert bleibt gleich
                     chain.cfg = c
                     chain.save()
                     MDNS.announce()
@@ -395,7 +430,7 @@ def make_handler(chain):
                             chain.button(j.get("action", "short"))
                         elif self.path == "/emu/usb":
                             chain.usb = bool(j.get("on"))
-                            chain.charge_done = chain.usb and chain.mah >= CAP_MAH
+                            chain.charge_done = chain.usb and chain.mah >= chain.cap()
                     return self.send_json({"ok": True})
                 self.handle_api(method)
             except ApiError as e:

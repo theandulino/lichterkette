@@ -34,4 +34,31 @@ void main() {
     expect(j['days'], [1, 2]);
     expect((j['effect'] as Map).containsKey('start'), isFalse);
   });
+
+  test('Dauer lesbar formatieren', () {
+    expect(formatDuration(45), '45 min');
+    expect(formatDuration(200), '3 h 20 min');
+    expect(formatDuration(120), '2 h');
+    expect(formatDuration(13 * 60 + 5), '13 h');
+    expect(formatDuration(53 * 60), '2 Tage 5 h');
+    expect(formatDuration(72 * 60), '3 Tage');
+  });
+
+  test('Akku: Schätzungen lesen und Laufzeit-Rechner', () {
+    // Werte wie vom Emulator (2000 mAh, 60 %)
+    final b = Battery.fromJson({
+      'mv': 2560, 'pct': 60, 'usb': false, 'mah': 1200, 'capacity_mah': 2000, 'ma': -19,
+      'runtime_min': 3737, 'runtime_max_min': 1079, 'runtime_off_min': 11869,
+    });
+    expect(b.chargeMin, isNull);
+    expect(b.runtimeAt(100), 1079);
+    expect(b.runtimeAt(0), 11869);
+    final mid = b.runtimeAt(50)!;
+    expect(mid, greaterThan(1079));
+    expect(mid, lessThan(11869));
+    // ältere Firmware ohne Schätzungen
+    final old = Battery.fromJson({'mv': 2500, 'pct': 40});
+    expect(old.mah, isNull);
+    expect(old.runtimeAt(50), isNull);
+  });
 }

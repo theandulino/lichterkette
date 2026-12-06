@@ -195,6 +195,21 @@ static cJSON *state_to_json(void)
     cJSON_AddBoolToObject(bat, "charging", b.charging);
     cJSON_AddBoolToObject(bat, "full", b.full);
     cJSON_AddBoolToObject(bat, "low", b.low);
+
+    /* Schätzungen: Last jetzt und bei 100 % konstant */
+    lk_led_state_t max = st;
+    max.on = true;
+    max.brightness = 100;
+    max.effect.type = LK_FX_STATIC;
+    lk_battery_estimate_t e;
+    lk_battery_estimate(lk_led_expected_load(&st), lk_led_expected_load(&max), &e);
+    cJSON_AddNumberToObject(bat, "mah", e.mah);
+    cJSON_AddNumberToObject(bat, "capacity_mah", e.capacity_mah);
+    cJSON_AddNumberToObject(bat, "ma", e.ma);
+    if (e.runtime_min >= 0) cJSON_AddNumberToObject(bat, "runtime_min", e.runtime_min);
+    if (e.runtime_max_min >= 0) cJSON_AddNumberToObject(bat, "runtime_max_min", e.runtime_max_min);
+    if (e.runtime_off_min >= 0) cJSON_AddNumberToObject(bat, "runtime_off_min", e.runtime_off_min);
+    if (e.charge_min >= 0) cJSON_AddNumberToObject(bat, "charge_min", e.charge_min);
     return o;
 }
 
@@ -208,6 +223,7 @@ static cJSON *config_to_json(void)
     cJSON_AddStringToObject(o, "tz", c.tz);
     cJSON_AddNumberToObject(o, "low_mv", c.low_mv);
     cJSON_AddNumberToObject(o, "cutoff_mv", c.cutoff_mv);
+    cJSON_AddNumberToObject(o, "capacity_mah", lk_battery_capacity());
     return o;
 }
 
@@ -394,10 +410,15 @@ static esp_err_t config_put(httpd_req_t *req)
     }
     if ((v = cJSON_GetObjectItem(j, "low_mv"))) ok &= get_range(v, 2100, 2600, &c.low_mv);
     if ((v = cJSON_GetObjectItem(j, "cutoff_mv"))) ok &= get_range(v, 1900, 2400, &c.cutoff_mv);
+    uint16_t cap = lk_battery_capacity();
+    if ((v = cJSON_GetObjectItem(j, "capacity_mah"))) ok &= get_range(v, 500, 3000, &cap);
     cJSON_Delete(j);
 
     if (!ok || c.cutoff_mv >= c.low_mv) {
         return send_err(req, "400 Bad Request", "invalid_value", "invalid config");
+    }
+    if (cap != lk_battery_capacity() && lk_battery_set_capacity(cap) != ESP_OK) {
+        return send_err(req, "500 Internal Server Error", "internal", "save failed");
     }
     if (lk_config_set(&c) != ESP_OK) {
         return send_err(req, "500 Internal Server Error", "internal", "save failed");

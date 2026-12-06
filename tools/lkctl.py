@@ -69,6 +69,7 @@ def main():
     ap.add_argument("--name")
     ap.add_argument("--group")
     ap.add_argument("--chain", choices=["single", "antiparallel"])
+    ap.add_argument("--capacity", type=int, help="Akkukapazität einer Zelle in mAh (500-3000)")
     ap.add_argument("--days", default="1,2,3,4,5,6,7")
     a = ap.parse_args(sys.argv[1:] if sys.argv[1:2] != ["genkey"] else ["-", "genkey"])
 
@@ -99,7 +100,8 @@ def main():
             fx["period_ms"] = a.period
         out = request(h, "POST", "/api/v1/state", {"on": True, "effect": fx})
     elif a.cmd == "config":
-        p = {k: v for k, v in (("name", a.name), ("group", a.group), ("chain", a.chain)) if v}
+        p = {k: v for k, v in (("name", a.name), ("group", a.group), ("chain", a.chain),
+                               ("capacity_mah", a.capacity)) if v}
         out = request(h, "PUT", "/api/v1/config", p) if p else request(h, "GET", "/api/v1/config")
     elif a.cmd == "timers":
         out = request(h, "GET", "/api/v1/timers")

@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
@@ -23,13 +24,58 @@ class Battery {
         usb = j['usb'] == true,
         charging = j['charging'] == true,
         full = j['full'] == true,
-        low = j['low'] == true;
+        low = j['low'] == true,
+        mah = (j['mah'] as num?)?.toInt(),
+        capacityMah = (j['capacity_mah'] as num?)?.toInt(),
+        ma = (j['ma'] as num?)?.toInt(),
+        runtimeMin = (j['runtime_min'] as num?)?.toInt(),
+        runtimeMaxMin = (j['runtime_max_min'] as num?)?.toInt(),
+        runtimeOffMin = (j['runtime_off_min'] as num?)?.toInt(),
+        chargeMin = (j['charge_min'] as num?)?.toInt();
   final int mv;
   final int pct;
   final bool usb;
   final bool charging;
   final bool full;
   final bool low;
+
+  // Schätzungen der Firmware (ältere Firmware liefert sie nicht: dann null)
+  final int? mah;
+  final int? capacityMah;
+  final int? ma; // + lädt, - entlädt
+  final int? runtimeMin; // mit der aktuellen Einstellung
+  final int? runtimeMaxMin; // bei 100 % konstant
+  final int? runtimeOffMin; // LEDs aus, WLAN an
+  final int? chargeMin; // bis voll (nur beim Laden)
+
+  /// Geschätzte Laufzeit bei [brightness] % konstant, interpoliert zwischen „aus“ und „100 %“
+  /// (LED-Last ~ Helligkeit^2,2 wie in der Firmware).
+  int? runtimeAt(int brightness) {
+    final m = mah, off = runtimeOffMin, max = runtimeMaxMin;
+    if (m == null || off == null || max == null || off <= 0 || max <= 0) {
+      return null;
+    }
+    final iOff = m / off, iMax = m / max;
+    final load = brightness <= 0 ? 0.0 : math.pow(brightness / 100.0, 2.2).toDouble();
+    final i = iOff + load * (iMax - iOff);
+    return i <= 0 ? null : (m / i).round();
+  }
+}
+
+/// Dauer in Minuten lesbar: „45 min“, „3 h 20 min“, „2 Tage 5 h“.
+String formatDuration(int minutes) {
+  if (minutes < 60) {
+    return '$minutes min';
+  }
+  final h = minutes ~/ 60, m = minutes % 60;
+  if (h < 10) {
+    return m == 0 ? '$h h' : '$h h $m min';
+  }
+  if (h < 48) {
+    return '$h h';
+  }
+  final d = h ~/ 24, rh = h % 24;
+  return rh == 0 ? '$d Tage' : '$d Tage $rh h';
 }
 
 class Effect {

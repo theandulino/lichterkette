@@ -41,6 +41,12 @@ void lk_led_set_limit(float limit);
 /** Mittleres Tastverhältnis 0..1 (für die Lastkompensation der Akkumessung). */
 float lk_led_load_fraction(void);
 
+/**
+ * Mittleres Tastverhältnis 0..1 eines Zustands über eine ganze Effektperiode
+ * (inkl. Gamma, Kettentyp und Helligkeitsgrenze). Für Laufzeit-Schätzungen.
+ */
+float lk_led_expected_load(const lk_led_state_t *st);
+
 /** Nach Änderung des Kettentyps aufrufen. */
 void lk_led_reconfigure(void);
 

@@ -29,15 +29,18 @@
 #include "esp_attr.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include <math.h>
 #include "lk_config.h"
 
 static const char *TAG = "lk_battery";
 
-#define CAP_MAH        ((float)CONFIG_LK_BAT_CAPACITY_MAH)
 #define BOOST_EFF      0.85f
 #define CHARGE_EFF     0.80f /* NiMH: ca. 80 % der Ladung landen im Akku */
 #define V_OUT          3.3f
 #define NVS_SAVE_S     1800
+#define CAP_MAH        s_cap
+
+static float s_cap = (float)CONFIG_LK_BAT_CAPACITY_MAH;
 
 static adc_oneshot_unit_handle_t s_adc;
 static adc_channel_t s_ch;
@@ -52,6 +55,7 @@ static RTC_DATA_ATTR float s_mah = -1.0f;
 static int64_t s_last_us;
 static int64_t s_last_save_us;
 static bool s_was_charging;
+static float s_v_bat = 2.4f;
 
 /* Ladesitzung (zusätzliche Abschaltung durch die Firmware) */
 static bool s_chg_session;
@@ -152,6 +156,11 @@ esp_err_t lk_battery_init(void)
     gpio_set_level(CONFIG_LK_PIN_CHG_DIS, 0);
     gpio_sleep_sel_dis(CONFIG_LK_PIN_CHG_DIS);
 
+    uint16_t cap;
+    if (lk_nvs_get_blob("cap", &cap, sizeof(cap)) == ESP_OK && cap >= 500 && cap <= 3000) {
+        s_cap = cap;
+    }
+
     /* Startwert des Zählers: RTC-RAM (nach Deep-Sleep) > NVS > Spannung */
     int mv = read_pin_mv() * CONFIG_LK_VBAT_DIVIDER_X1000 / 1000;
     float v_mah = mv_to_pct(mv) / 100.0f * CAP_MAH;
@@ -197,6 +206,9 @@ void lk_battery_update(float load, lk_battery_status_t *out)
         s_mv_filt += 0.3f * ((float)mv - s_mv_filt);
     }
     float v_bat = s_mv_filt > 1500.0f ? s_mv_filt / 1000.0f : 2.4f;
+    if (!usb) {
+        s_v_bat = v_bat; /* Ladespannung taugt nicht für die Laufzeit-Schätzung */
+    }
 
     /* --- Ladesitzung: zusätzliche Abschaltung --- */
     if (charging && !s_chg_session) {
@@ -274,4 +286,56 @@ void lk_battery_save(void)
     xSemaphoreTake(s_mtx, portMAX_DELAY);
     save_gauge();
     xSemaphoreGive(s_mtx);
+}
+
+/* Strom aus dem Akku (mA) bei mittlerem LED-Tastverhältnis load */
+static float bat_current(float load)
+{
+    float i_out = CONFIG_LK_BASE_CURRENT_MA_X10 / 10.0f + load * CONFIG_LK_LED_CURRENT_MA;
+    return i_out * V_OUT / (s_v_bat * BOOST_EFF);
+}
+
+static int32_t minutes(float mah, float ma)
+{
+    return ma > 0.01f ? (int32_t)(mah / ma * 60.0f + 0.5f) : -1;
+}
+
+void lk_battery_estimate(float load, float load_max, lk_battery_estimate_t *out)
+{
+    xSemaphoreTake(s_mtx, portMAX_DELAY);
+    lk_battery_status_t st = s_last;
+    float mah = s_mah < 0 ? 0 : s_mah;
+    out->mah = (uint16_t)(mah + 0.5f);
+    out->capacity_mah = (uint16_t)s_cap;
+    out->runtime_min = minutes(mah, bat_current(load));
+    out->runtime_max_min = minutes(mah, bat_current(load_max));
+    out->runtime_off_min = minutes(mah, bat_current(0.0f));
+    if (st.charging) {
+        out->ma = CONFIG_LK_CHG_CURRENT_MA;
+        /* Der LTC4060 beendet bei -dV, also etwa bei voller Kapazität */
+        out->charge_min = minutes(s_cap - mah, CONFIG_LK_CHG_CURRENT_MA * CHARGE_EFF);
+    } else {
+        out->ma = st.usb ? 0 : (int16_t)-lroundf(bat_current(load));
+        out->charge_min = -1;
+    }
+    xSemaphoreGive(s_mtx);
+}
+
+uint16_t lk_battery_capacity(void)
+{
+    return (uint16_t)s_cap;
+}
+
+esp_err_t lk_battery_set_capacity(uint16_t mah)
+{
+    if (mah < 500 || mah > 3000) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    xSemaphoreTake(s_mtx, portMAX_DELAY);
+    float frac = s_cap > 0 ? s_mah / s_cap : 0.5f;
+    s_cap = mah;
+    s_mah = frac * s_cap; /* Prozentwert bleibt gleich */
+    save_gauge();
+    xSemaphoreGive(s_mtx);
+    return lk_nvs_set_blob("cap", &mah, sizeof(mah));
 }

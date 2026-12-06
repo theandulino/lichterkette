@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'api.dart';
 import 'chain_screen.dart';
 import 'devices.dart';
+import 'group_timers.dart';
 import 'settings_screen.dart';
 import 'widgets.dart';
 
@@ -97,6 +98,14 @@ class _GroupHeaderState extends State<_GroupHeader> {
               onPressed: () => devices.applyGroup(widget.group, on: true), child: const Text('An')),
           TextButton(
               onPressed: () => devices.applyGroup(widget.group, on: false), child: const Text('Aus')),
+          IconButton(
+            tooltip: 'Timer für die Gruppe',
+            icon: const Icon(Icons.alarm),
+            onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                    builder: (_) => GroupTimersScreen(title: widget.title, group: widget.group))),
+          ),
           PopupMenuButton<String>(
             tooltip: 'Effekt für die Gruppe',
             icon: const Icon(Icons.auto_awesome),
@@ -148,8 +157,13 @@ class _ChainCard extends StatelessWidget {
                       else if (s != null)
                         Text([
                           Effect.labels[s.effect.type] ?? s.effect.type,
-                          if (s.battery.charging) 'wird geladen',
+                          if (s.battery.charging)
+                            s.battery.chargeMin == null
+                                ? 'wird geladen'
+                                : 'voll in ${formatDuration(s.battery.chargeMin!)}',
                           if (s.battery.full) 'Akku voll',
+                          if (!s.battery.usb && s.on && s.battery.runtimeMin != null)
+                            'noch ${formatDuration(s.battery.runtimeMin!)}',
                         ].join(' · ')),
                     ]),
                   ),

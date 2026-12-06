@@ -378,6 +378,26 @@ float lk_led_load_fraction(void)
     return s_load;
 }
 
+float lk_led_expected_load(const lk_led_state_t *st)
+{
+    if (!st->on || st->brightness == 0) {
+        return 0.0f;
+    }
+    const int n = (st->effect.type == LK_FX_STATIC) ? 1 : 64;
+    float base = st->brightness / 100.0f, sum = 0.0f;
+    for (int i = 0; i < n; i++) {
+        float a, b;
+        fx_value(st->effect.type, (i + 0.5f) / (float)n, &a, &b);
+        float pa = fminf(base * a, s_limit), pb = fminf(base * b, s_limit);
+        if (s_chain == LK_CHAIN_SINGLE) {
+            sum += (float)to_duty(pa, DUTY_SINGLE) / (float)PERIOD;
+        } else {
+            sum += (float)(to_duty(pa, DUTY_HALF) + to_duty(pb, DUTY_HALF)) / (float)PERIOD;
+        }
+    }
+    return sum / (float)n;
+}
+
 void lk_led_reconfigure(void)
 {
     s_chain = lk_config_get().chain;

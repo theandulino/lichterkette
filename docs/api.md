@@ -139,7 +139,13 @@ auch unsignierte Anfragen. Das ist der Standard für v1, damit `curl`-Tests funk
     "usb": false,
     "charging": false,
     "full": false,
-    "low": false
+    "low": false,
+    "mah": 1040,
+    "capacity_mah": 2000,
+    "ma": -21,
+    "runtime_min": 2970,
+    "runtime_max_min": 940,
+    "runtime_off_min": 9890
   }
 }
 ```
@@ -153,6 +159,17 @@ auch unsignierte Anfragen. Das ist der Standard für v1, damit `curl`-Tests funk
 | `battery.charging` | Ladestrom fließt |
 | `battery.full` | USB steckt, Laden beendet (LTC4060 fertig oder Ladelimit der Firmware) |
 | `battery.low` | Unter `low_mv`; Helligkeit ist dann auf 30 % begrenzt |
+| `battery.mah` | Restladung laut Coulomb-Zähler (mAh) |
+| `battery.capacity_mah` | Eingestellte Kapazität einer Zelle (siehe `config`) |
+| `battery.ma` | Akkustrom: positiv = lädt, negativ = entlädt (geschätzt), 0 = USB und Laden beendet |
+| `battery.runtime_min` | Geschätzte Restlaufzeit in Minuten mit der aktuellen Einstellung (Helligkeit, Effekt, an/aus), ohne USB |
+| `battery.runtime_max_min` | … bei 100 % konstant |
+| `battery.runtime_off_min` | … mit LEDs aus (WLAN bleibt erreichbar). Deep-Sleep über den Taster hält viel länger. |
+| `battery.charge_min` | Nur beim Laden: geschätzte Minuten bis voll |
+
+Die Schätzungen (ab Firmware 0.2) rechnen mit dem mittleren LED-Tastverhältnis über eine ganze
+Effektperiode, dem Grundverbrauch und dem Wirkungsgrad des Aufwärtswandlers. Die Zeiten sind
+Richtwerte. Fehlt ein Feld, ist der Wert unbekannt.
 
 ### `POST /api/v1/state` (signiert)
 
@@ -201,7 +218,8 @@ Antwort: der neue Zustand im Format von `GET /state`.
   "chain": "single",
   "tz": "CET-1CEST,M3.5.0,M10.5.0/3",
   "low_mv": 2300,
-  "cutoff_mv": 2100
+  "cutoff_mv": 2100,
+  "capacity_mah": 2000
 }
 ```
 
@@ -217,6 +235,7 @@ Teilweise Aktualisierung, gleiche Felder wie oben.
 | `tz` | POSIX-TZ, ≤ 63 Zeichen | Zeitzone für die Timer |
 | `low_mv` | 2100–2600 | Ab hier (2 Zellen): Warnung und Helligkeit begrenzt auf 30 % |
 | `cutoff_mv` | 1900–2400, < `low_mv` | Ab hier: Abschalten und Deep-Sleep, bis USB eingesteckt wird |
+| `capacity_mah` | 500–3000 | Kapazität einer Zelle (steht auf dem Akku). Für % und Laufzeit; der %-Wert bleibt beim Ändern erhalten |
 
 Antwort: die vollständige Konfiguration.
 
