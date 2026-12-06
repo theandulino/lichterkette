@@ -2725,7 +2725,7 @@
   (property "Value" "LED green" (at 114.3 133.35 0) (effects (font (size 1.27 1.27)) (justify left)))
   (property "Footprint" "LED_SMD:LED_0603_1608Metric" (at 111.76 132.08 0) (effects (font (size 1.27 1.27)) (hide yes)))
   (property "Datasheet" "" (at 111.76 132.08 0) (effects (font (size 1.27 1.27)) (hide yes)))
-  (property "LCSC" "C72043" (at 111.76 132.08 0) (effects (font (size 1.27 1.27)) (hide yes)))
+  (property "LCSC" "C12624" (at 111.76 132.08 0) (effects (font (size 1.27 1.27)) (hide yes)))
   (pin "1" (uuid "437f89ff-3f1c-5902-a3c2-dd2fd8c940cb")) (pin "2" (uuid "d39674ff-4e84-5f60-a2e1-6acf8cca951c"))
   (instances (project "programmer" (path "/c7778247-4ffb-56a2-96d2-241c0bfe0971" (reference "D1") (unit 1)))))
 (global_label "GND" (shape passive) (at 107.95 132.08 180) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right)) (uuid "93e5a02c-2176-50e6-aa84-faa78db520cf") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 107.95 132.08 0) (effects (font (size 1.27 1.27)) (hide yes))))

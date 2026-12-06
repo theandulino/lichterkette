@@ -44,7 +44,7 @@ sch.lcsc = {
     "R5": "C11702",                    # 1k 0402 1%
     "R6": "C25117", "R7": "C25117",    # 470R 0402 1%
     "R8": "C17168",                    # 0R 0402
-    "D1": "C72043",                    # LED grün 0603 (Everlight 19-217/GHC)
+    "D1": "C12624",                    # LED grün 0603 (Hubei KENTO KT-0603G, JLCPCB-Lager)
 }
 
 
