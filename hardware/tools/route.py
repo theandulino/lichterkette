@@ -27,7 +27,7 @@ PROFILES = {
         # Nur Netze mit > 0,3 A Spitzenstrom breit. LED-Kette (< 60 mA) und CHG_SENSE (250 mA)
         # reichen mit 0,15 mm und kommen so zwischen den 0,5-mm-Pads heraus.
         "power": ["VBUS", "VSYS", "VCELL", "BAT_RAW", "GND", "+3V3", "BB_L1", "BB_L2"],
-        "power_width": 0.3, "clearance": 0.13, "signal_width": 0.13, "via": (0.4, 0.2),
+        "power_width": 0.3, "clearance": 0.15, "signal_width": 0.15, "via": (0.45, 0.2),
         "gnd_layers": ["F.Cu", "In1.Cu", "In2.Cu", "B.Cu"],
     },
     "programmer": {

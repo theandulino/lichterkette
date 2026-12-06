@@ -23,3 +23,4 @@ hardware/*.kicad_prl
 hardware/~*.lck
 hardware/**/*.kicad_prl
 hardware/**/*-backups/
+hardware/.history/

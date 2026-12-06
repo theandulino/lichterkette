@@ -4,7 +4,7 @@ Erzeugt mit `python hardware/tools/export_jlc.py` (nach jeder Layout-Änderung n
 
 | Platine | Ordner | Status |
 |---|---|---|
-| Lichterkette | [`main/`](main) | ⚠️ **noch nicht bestellen**: 2 Verbindungen offen (`CHG_TIMER`, `BB_L2`) |
+| Lichterkette | [`main/`](main) | ✅ vollständig geroutet (4 Lagen), ERC/DRC/Schaltplan-Parität ohne Fehler |
 | Programmierboard | [`programmer/`](programmer) | ✅ fertig geroutet, DRC + Schaltplan-Parität ohne Fehler |
 
 ## Ablauf auf jlcpcb.com

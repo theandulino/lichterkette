@@ -26,6 +26,13 @@ FP_ROOT = r"C:/Program Files/KiCad/10.0/share/kicad/footprints"
 LOCAL_LIBS = {"lichterkette": os.path.join(HW, "lichterkette.pretty")}
 
 W, H = 25.0, 15.0          # Platinengröße
+# Kleinteile, die direkt an bestimmte IC-Pins gehören (kurze Wege, sonst nicht routbar)
+ATTACH = {
+    "L1": ("U3", ["2", "4"]),   # Spule an L1/L2 des TPS63001
+    "C2": ("U2", ["4"]),        # Timer-Kondensator an TIMER des LTC4060
+    "R5": ("U2", ["7"]),        # PROG-Widerstand
+    "R6": ("U2", ["11"]),       # NTC-Vorwiderstand
+}
 OX, OY = 100.0, 100.0      # Lage im KiCad-Blatt
 EDGE = 0.2                 # Courtyard -> Platinenrand
 GAP = float(sys.argv[1]) if len(sys.argv) > 1 else 0.0  # Abstand zwischen Courtyards
@@ -110,7 +117,7 @@ class Side:
                 return False
         return True
 
-    def spot(self, w, h, zone=None):
+    def spot(self, w, h, zone=None, score=None):
         """Bester freier Platz (oben-links bevorzugt), optional nur innerhalb zone=(x0,y0,x1,y1)."""
         x0, y0, x1, y1 = zone if zone else (0, 0, W, H)
         xs = {max(EDGE, x0), x1 - w, W - EDGE - w} | {rx + rw + GAP for rx, ry, rw, rh in self.rects}
@@ -121,7 +128,7 @@ class Side:
                 if x < x0 - 1e-6 or y < y0 - 1e-6 or x + w > x1 + 1e-6 or y + h > y1 + 1e-6:
                     continue
                 if self.free(x, y, w, h):
-                    cand = (y + x * 0.3, x, y)
+                    cand = (score(x, y, w, h) if score else y + x * 0.3, x, y)
                     if best is None or cand < best:
                         best = cand
         return None if best is None else (best[1], best[2])
@@ -208,17 +215,32 @@ def main():
         (bot if bottom else top).add(x, y, w, h)
         placed[ref] = fp
 
+    def attach_score(ref):
+        """Für Teile in ATTACH: Abstand zur Mitte der Ziel-Pins des schon platzierten ICs."""
+        if ref not in ATTACH or ATTACH[ref][0] not in placed:
+            return None
+        tgt, pins = ATTACH[ref]
+        ps = [q for q in placed[tgt].Pads() if q.GetNumber() in pins]
+        ax = sum(pcbnew.ToMM(q.GetPosition().x) for q in ps) / len(ps) - OX
+        ay = sum(pcbnew.ToMM(q.GetPosition().y) for q in ps) / len(ps) - OY
+
+        def score(x, y, w, h):
+            return ((x + w / 2 - ax) ** 2 + (y + h / 2 - ay) ** 2) ** 0.5
+        return score
+
     def pack(ref, side, zone):
         tried = []
+        score = attach_score(ref)
         for z in (zone, None):           # erst in der Zone, sonst irgendwo auf der Seite
             for s in ((side,) if z else (side, top if side is bot else bot)):
-                for rot in (0, 90):
+                for rot in ((0, 90, 180, 270) if score else (0, 90)):
                     fp = new_fp(ref)
                     orient(fp, rot, s is bot)
                     _, _, w, h = cy_bbox(fp)
-                    pos = s.spot(w, h, z)
+                    pos = s.spot(w, h, z, score)
                     if pos:
-                        tried.append((0 if s is side else 1, pos[1] + pos[0] * 0.3, s, rot, pos, w, h))
+                        val = score(pos[0], pos[1], w, h) if score else pos[1] + pos[0] * 0.3
+                        tried.append((0 if s is side else 1, val, s, rot, pos, w, h))
             if tried:
                 break
         if not tried:

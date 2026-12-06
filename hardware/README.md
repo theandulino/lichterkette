@@ -53,8 +53,14 @@ $env:FREEROUTING = "C:\Pfad\zu\freerouting-cli.exe"
 
 | | Lagen | Leiterbahn Signal / Leistung | Abstand | Via |
 |---|---|---|---|---|
-| Lichterkette | 4 | 0,15 / 0,3 mm | 0,15 mm | 0,45 / 0,2 mm |
+| Lichterkette | 4 | 0,15 / 0,3 mm | 0,15 mm | 0,45 / 0,2 mm (Leistung 0,55 / 0,25) |
 | Programmierboard | 2 | 0,15 / 0,4 mm | 0,15 mm | 0,6 / 0,3 mm |
+
+Restverbindungen, die Freerouting nicht schafft, verlegt [`tools/finish_route.py`](tools/finish_route.py)
+(A*-Suche auf 0,05-mm-Raster über alle 4 Lagen, mit Via- und Bohrabstand). Kleinteile, die direkt an
+IC-Pins gehören (Spule L1 an TPS63001, C2/R5/R6 am LTC4060), platziert `gen_pcb.py` gezielt dort (`ATTACH`).
+
+**Stand:** Lichterkette und Programmierboard vollständig geroutet; ERC, DRC und Schaltplan-Parität ohne Fehler.
 
 Autorouting ist ein Startpunkt: Vor der Bestellung die kritischen Stellen von Hand prüfen
 (Buck-Boost-Schleife L1/U3/C5/C7/C8 kurz halten, Kupferfläche am Kollektor von Q1, Antennenkabel weg vom Akku).
