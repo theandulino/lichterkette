@@ -26,7 +26,7 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
-      - run: flutter build apk --release
+      - run: flutter build apk --release --dart-define=TELEMETRY_URL=${{ vars.TELEMETRY_URL }}
       - uses: actions/upload-artifact@v4
         with:
           name: lichterketten-android
@@ -46,4 +46,4 @@ jobs:
       - run: flutter pub get
       # ohne Signatur: prüft, dass der iOS-Build durchläuft. Zum Installieren auf dem iPhone
       # braucht es einen Apple-Developer-Account (Signatur + TestFlight).
-      - run: flutter build ios --release --no-codesign
+      - run: flutter build ios --release --no-codesign --dart-define=TELEMETRY_URL=${{ vars.TELEMETRY_URL }}

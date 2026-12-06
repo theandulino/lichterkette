@@ -1,6 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lichterkette/api.dart';
+import 'dart:io';
+
+import 'package:lichterkette/devices.dart';
 import 'package:lichterkette/key_store.dart';
+import 'package:lichterkette/telemetry.dart';
+import 'package:lichterkette/version.dart';
 
 void main() {
   test('Schlüssel: Hex hin und zurück', () {
@@ -60,5 +65,21 @@ void main() {
     final old = Battery.fromJson({'mv': 2500, 'pct': 40});
     expect(old.mah, isNull);
     expect(old.runtimeAt(50), isNull);
+  });
+
+  test('App-Version passt zu pubspec.yaml', () {
+    final m = RegExp(r'^version:\s*([0-9.]+)', multiLine: true).firstMatch(File('pubspec.yaml').readAsStringSync());
+    expect(m?.group(1), appVersion);
+  });
+
+  test('Statistik: Ping enthält nur die erlaubten Felder', () {
+    final devices = Devices(List<int>.filled(32, 0));
+    final p = Telemetry.payload('0' * 32, devices);
+    expect(p.keys.toSet(), {'id', 'app', 'platform', 'chains', 'fw'});
+    expect(p['chains'], 0);
+    expect(p['fw'], isEmpty);
+    expect(p['app'], appVersion);
+    // ohne --dart-define=TELEMETRY_URL ist die Statistik aus
+    expect(Telemetry.available, isFalse);
   });
 }

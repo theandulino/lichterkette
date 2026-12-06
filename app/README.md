@@ -9,6 +9,9 @@ Findet alle Ketten im WLAN (mDNS `_lichter._tcp`) und steuert sie über die loka
 - **Detailansicht:** Effekte + Tempo, Akku (Spannung, mAh, Strom, Restlaufzeit jetzt / bei 100 % / aus,
   Ladezeit bis voll mit Uhrzeit, Laufzeit-Rechner, Akkukapazität einstellbar), Timer (Wochentage,
   Helligkeit, Effekt), Name/Gruppe, Kettentyp, Identifizieren, Koppeln, Neustart, Entfernen
+- **Statistik (opt-in):** Nur wenn mit `--dart-define=TELEMETRY_URL=…` gebaut: fragt beim ersten Start,
+  sendet dann 1×/Tag eine anonyme Meldung ([docs/datenschutz.md](../docs/datenschutz.md)); abschaltbar in
+  den Einstellungen, dort auch „Was wird gesendet?“
 - **Haushaltsschlüssel** (32 Byte) im sicheren Speicher; Befehle werden per HMAC-SHA256 signiert.
   Für ein zweites Handy den Schlüssel unter Einstellungen kopieren und dort übernehmen.
 - **Neue Kette:** WLAN per Bluetooth mit der Espressif-App „ESP BLE Provisioning“ einrichten

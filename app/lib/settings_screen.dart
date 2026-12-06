@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -5,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'devices.dart';
 import 'key_store.dart';
+import 'telemetry.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -53,6 +56,11 @@ class SettingsScreen extends StatelessWidget {
             subtitle: const Text('Ketten, die „nur aus der App“ entfernt wurden'),
             onTap: devices.unhideAll,
           ),
+        if (Telemetry.available) ...[
+          const Divider(),
+          const ListTile(title: Text('Statistik'), dense: true),
+          const _TelemetryTile(),
+        ],
         const Divider(),
         const ListTile(title: Text('Haushaltsschlüssel'), dense: true),
         ListTile(
@@ -102,5 +110,71 @@ class SettingsScreen extends StatelessWidget {
     } else if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ungültiger Schlüssel')));
     }
+  }
+}
+
+class _TelemetryTile extends StatefulWidget {
+  const _TelemetryTile();
+
+  @override
+  State<_TelemetryTile> createState() => _TelemetryTileState();
+}
+
+class _TelemetryTileState extends State<_TelemetryTile> {
+  bool? _on;
+
+  @override
+  void initState() {
+    super.initState();
+    Telemetry.consent().then((v) {
+      if (mounted) {
+        setState(() => _on = v == true);
+      }
+    });
+  }
+
+  Future<void> _showPayload() async {
+    final p = await Telemetry.preview(context.read<Devices>());
+    if (!mounted) {
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Das wird gesendet'),
+        content: SelectableText(
+          '${const JsonEncoder.withIndent('  ').convert(p)}\n\n'
+          'Einmal am Tag an ${Telemetry.url}. Die IP-Adresse wird nicht gespeichert.',
+          style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(children: [
+      SwitchListTile(
+        secondary: const Icon(Icons.insights),
+        title: const Text('Anonyme Nutzungsstatistik'),
+        subtitle: const Text('Einmal am Tag: zufällige ID, App-Version, Anzahl Ketten, Firmware-Versionen'),
+        value: _on ?? false,
+        onChanged: _on == null
+            ? null
+            : (v) async {
+                await Telemetry.setConsent(v);
+                setState(() => _on = v);
+                if (v && context.mounted) {
+                  await Telemetry.maybePing(context.read<Devices>());
+                }
+              },
+      ),
+      ListTile(
+        leading: const Icon(Icons.visibility_outlined),
+        title: const Text('Was wird gesendet?'),
+        onTap: _showPayload,
+      ),
+    ]);
   }
 }

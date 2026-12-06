@@ -56,8 +56,8 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter test
-      - run: flutter build apk --release
-      - run: flutter build apk --release --split-per-abi
+      - run: flutter build apk --release --dart-define=TELEMETRY_URL=${{ vars.TELEMETRY_URL }}
+      - run: flutter build apk --release --split-per-abi --dart-define=TELEMETRY_URL=${{ vars.TELEMETRY_URL }}
       - name: Dateien sammeln
         run: |
           mkdir -p ../out

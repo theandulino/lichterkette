@@ -16,6 +16,8 @@ firmware/        ESP-IDF-Projekt für den ESP32-C6
 hardware/        KiCad-Projekte (Lichterkette + Programmierboard), Fertigungsdaten für JLCPCB
 tools/lkctl.py   Ketten per Kommandozeile steuern, koppeln, OTA
 tools/emulator.py  Emulierte Ketten (API + mDNS + Webansicht) zum Testen ohne Hardware
+tools/stats.py   Nutzungszahlen: Release-Downloads und anonyme App-Statistik
+telemetry/       Cloudflare Worker für die freiwillige, anonyme App-Statistik
 app/             Flutter-App (Android + iOS)
 ```
 
@@ -99,6 +101,17 @@ Sobald eine Kette gekoppelt ist, müssen alle `POST`/`PUT`-Anfragen signiert sei
 | 1–3 s | Nächster Effekt |
 | 3–10 s | Aus (Deep-Sleep, ersetzt den Schiebeschalter); kurzer Druck schaltet wieder ein |
 | ≥ 10 s | Werksreset |
+
+## Nutzungszahlen
+
+```powershell
+python tools/stats.py                       # Downloads pro Release (APK, Firmware)
+```
+
+Die App kann zusätzlich eine **freiwillige, anonyme** Statistik senden (aktive Installationen,
+Anzahl Ketten, Versionen). Sie ist aus, bis ein eigener Server eingerichtet ist, und fragt die
+Nutzer vorher um Erlaubnis. Einrichtung: [telemetry/README.md](telemetry/README.md),
+Datenschutz-Hinweis: [docs/datenschutz.md](docs/datenschutz.md).
 
 ## Lizenz
 
