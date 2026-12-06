@@ -7,11 +7,12 @@ Lichterketten-Emulator: verhält sich im Netz wie echte Ketten mit der Firmware 
 - simulierter Akku (2x NiMH), USB/Laden, Taster, Timer
 - Webseite je Kette mit animierter virtueller Lichterkette: http://<PC>:<port>/
 
-Nur Python-Standardbibliothek.
+Nur Python-Standardbibliothek (für --arduino zusätzlich pyserial).
 
     python tools/emulator.py                                  # 1 Kette auf Port 8080
     python tools/emulator.py --count 3 --group Wohnzimmer     # 3 Ketten (8080-8082)
     python tools/emulator.py --chain antiparallel --speed 60  # Akku 60x schneller
+    python tools/emulator.py --arduino COM3                   # echte LEDs am Arduino Uno (tools/arduino_led)
     python tools/lkctl.py 127.0.0.1:8080 state
 
 Windows fragt beim ersten Start, ob Python ins Netzwerk darf: "Private Netzwerke" erlauben,
@@ -623,6 +624,115 @@ def timer_loop(chains):
         time.sleep(1)
 
 
+# ======================================================================== Arduino
+def to_duty(perceived, full):
+    """Wahrgenommene Helligkeit 0..1 -> Einschaltdauer 0..full (wie to_duty in lk_led.c)."""
+    if perceived <= 0:
+        return 0
+    return max(1, int(round(min(1.0, perceived ** 2.2) * full)))
+
+
+class ArduinoDriver:
+    """Spielt das Licht einer emulierten Kette auf echten LEDs am Arduino Uno ab
+    (Sketch tools/arduino_led). Rechnet wie die Emulator-Webseite: Helligkeit, An/Aus und
+    Effektwechsel werden über FADE_MS überblendet, dazu Identify- und Akku-Blinken.
+    Schickt 50x pro Sekunde "A B\\n" (Einschaltdauer der Hälften in 1/10000 der PWM-Periode)."""
+
+    FADE_MS = 400.0
+    STEPS = 10000
+    HZ = 50
+
+    def __init__(self, chain, port, baud=115200):
+        try:
+            import serial  # pyserial
+        except ImportError:
+            raise SystemExit("Für --arduino wird pyserial gebraucht:  python -m pip install pyserial")
+        self.serial_mod = serial
+        self.chain, self.port, self.baud = chain, port, baud
+        self.ser = None
+        self.env = 0.0
+        self.cur = self.old = self.cur_key = None
+        self.mix_t = 0
+        self.last = None
+        self.warned = False
+
+    def open(self):
+        self.ser = self.serial_mod.serial_for_url(self.port, baudrate=self.baud, timeout=0, write_timeout=1)
+        # Der Uno startet beim Öffnen der Schnittstelle neu (Bootloader ~1,5 s)
+        time.sleep(2)
+        self.ser.reset_input_buffer()
+
+    @staticmethod
+    def wave(e, t_ms):
+        if e["type"] == "static":
+            return fx_value("static", 0)
+        period = max(200, e.get("period_ms") or 4000)
+        return fx_value(e["type"], ((t_ms - e.get("start", 0)) % period) / period)
+
+    def levels(self):
+        """(Hälfte A, Hälfte B) als wahrgenommene Helligkeit 0..1 und ob die Kette antiparallel ist."""
+        c = self.chain
+        t, t_ms = time.time(), now_ms()
+        dt = 0.0 if self.last is None else min((t - self.last) * 1000, 100.0)
+        self.last = t
+        with c.lock:
+            on = c.on and not c.off_sleep
+            bri, eff, low = c.brightness, dict(c.effect), c.battery()["low"]
+            anti = c.cfg["chain"] == "antiparallel"
+            ident = t < c.identify_until
+            show = c.show_level if t < c.show_until else 0
+        target = min(bri / 100.0, 0.3 if low else 1.0) if on else 0.0
+        self.env += (target - self.env) * (1 - math.exp(-3 * dt / self.FADE_MS))
+        if abs(target - self.env) < 0.002:
+            self.env = target                  # Fade fertig (exakt aus statt "fast aus")
+        key = json.dumps(eff, sort_keys=True)
+        if key != self.cur_key:
+            self.old, self.cur, self.cur_key, self.mix_t = self.cur, eff, key, t_ms
+        w = min(1.0, (t_ms - self.mix_t) / self.FADE_MS) if self.old else 1.0
+        na, nb = self.wave(self.cur, t_ms)
+        if w < 1:
+            oa, ob = self.wave(self.old, t_ms)
+            na, nb = oa + (na - oa) * w, ob + (nb - ob) * w
+        if ident:
+            a = b = 0.0 if (t_ms // 250) % 2 else 1.0
+        elif show:
+            a = b = 0.0 if (t_ms // 350) % 2 else 1.0
+        else:
+            a, b = self.env * na, self.env * nb
+        return a, b, anti
+
+    def frame(self):
+        a, b, anti = self.levels()
+        if anti:   # beide Hälften teilen sich die Periode (wie DUTY_HALF in der Firmware)
+            return to_duty(a, self.STEPS // 2), to_duty(b, self.STEPS // 2)
+        return to_duty(a, self.STEPS), 0
+
+    def run(self):
+        while True:
+            try:
+                if self.ser is None:
+                    self.open()
+                    self.warned = False
+                    print("Arduino an %s verbunden, spielt %s ab" % (self.port, self.chain.cfg["name"]))
+                da, db = self.frame()
+                self.ser.write(b"%d %d\n" % (da, db))
+                self.ser.read(self.ser.in_waiting or 0)   # Begrüßung o. Ä. verwerfen
+            except (OSError, self.serial_mod.SerialException) as e:
+                if self.ser is not None:
+                    print("Arduino an %s getrennt (%s), neuer Versuch alle 3 s" % (self.port, e))
+                    try:
+                        self.ser.close()
+                    except Exception:  # noqa: BLE001
+                        pass
+                elif not self.warned:
+                    print("Arduino an %s nicht erreichbar (%s), neuer Versuch alle 3 s" % (self.port, e))
+                self.warned = True
+                self.ser = None
+                time.sleep(3)
+                continue
+            time.sleep(1.0 / self.HZ)
+
+
 # ======================================================================== Webseite
 PAGE = r"""<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -756,7 +866,12 @@ def main():
     ap.add_argument("--speed", type=float, default=1, help="Zeitraffer für den Akku (z. B. 60)")
     ap.add_argument("--ip", help="IP für mDNS (Standard: automatisch)")
     ap.add_argument("--no-mdns", action="store_true")
+    ap.add_argument("--arduino", metavar="PORT", help="echte LEDs am Arduino Uno (tools/arduino_led), z. B. COM3")
+    ap.add_argument("--arduino-chain", type=int, default=1, metavar="N",
+                    help="welche Kette der Arduino abspielt (1 = erste, Standard)")
     a = ap.parse_args()
+    if a.arduino and not 1 <= a.arduino_chain <= a.count:
+        ap.error("--arduino-chain muss zwischen 1 und --count liegen")
 
     chains = []
     for i in range(a.count):
@@ -772,6 +887,7 @@ def main():
         except OSError as e:
             print("mDNS nicht verfügbar (%s) - die App findet die Ketten dann nicht automatisch" % e)
     threading.Thread(target=timer_loop, args=(chains,), daemon=True).start()
+    drv = ArduinoDriver(chains[a.arduino_chain - 1], a.arduino) if a.arduino else None
 
     ip = MDNS.ip or Mdns.local_ip()
     print("Lichterketten-Emulator, Firmware %s" % FW)
@@ -779,6 +895,8 @@ def main():
         print("  %-14s http://%s:%d/   (mDNS: %s.local, ID %s, %s)" % (
             c.cfg["name"], ip, c.port, c.host, c.id, "gekoppelt" if c.key else "Kopplungsfenster 10 min offen"))
     print("Beenden mit Strg+C")
+    if drv:
+        threading.Thread(target=drv.run, daemon=True).start()
     try:
         while True:
             time.sleep(3600)

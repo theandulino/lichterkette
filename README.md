@@ -16,6 +16,7 @@ firmware/        ESP-IDF-Projekt für den ESP32-C6
 hardware/        KiCad-Projekte (Lichterkette + Programmierboard), Fertigungsdaten für JLCPCB
 tools/lkctl.py   Ketten per Kommandozeile steuern, koppeln, OTA
 tools/emulator.py  Emulierte Ketten (API + mDNS + Webansicht) zum Testen ohne Hardware
+tools/arduino_led/  Arduino-Uno-Sketch: echte LEDs am Emulator (--arduino)
 tools/stats.py   Nutzungszahlen: Release-Downloads und anonyme App-Statistik
 telemetry/       Statistik-Server (Python, für den eigenen VPS) für die freiwillige, anonyme App-Statistik
 app/             Flutter-App (Android + iOS)
@@ -77,6 +78,26 @@ Danach im Browser `http://<PC-IP>:8080/` öffnen und die App starten (Handy im s
 Windows fragt beim ersten Start, ob Python ins Netzwerk darf: „Private Netzwerke“ erlauben.
 
 ![Emulator](docs/emulator.jpg)
+
+### Echte LEDs am Arduino Uno
+
+Der Emulator kann das Licht einer Kette auf echten LEDs abspielen, mit derselben 2-kHz-PWM,
+Gamma-Kurve, Überblendung und antiparallelen Ansteuerung wie die Firmware (Timer1, Pin 9 = Hälfte A,
+Pin 10 = Hälfte B, die Zeitfenster überlappen nie).
+
+1. Sketch [`tools/arduino_led/arduino_led.ino`](tools/arduino_led/arduino_led.ino) mit der Arduino IDE auf den Uno laden.
+2. Anschluss: **Pin 9 → 100 Ω → LED +**, **LED − → Pin 10** (einzelne LED: 220 Ω).
+3. Arduino IDE schließen (sie blockiert sonst den COM-Port), dann:
+
+```powershell
+python -m pip install pyserial                                   # einmalig
+python tools/emulator.py --arduino COM3                          # COM-Port siehe Arduino IDE / Geräte-Manager
+python tools/emulator.py --arduino COM3 --chain antiparallel     # zweiadrige Kette, die in beiden Polungen leuchtet
+python tools/emulator.py --count 3 --arduino COM3 --arduino-chain 2   # Arduino spielt die 2. Kette ab
+```
+
+Ohne Daten (Emulator beendet) gehen die LEDs nach 2 s aus. Zum Testen ohne Emulator im Seriellen
+Monitor (115200 Baud, „Neue Zeile“) z. B. `10000 0` (voll an) oder `500 0` (schwach) senden.
 
 ## Steuern ohne App
 
