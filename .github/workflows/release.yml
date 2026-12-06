@@ -1,0 +1,95 @@
+name: Release
+
+# Neuer Release: Tag pushen, z. B.
+#   git tag v0.1.0 && git push origin v0.1.0
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (ESP-IDF v5.5, esp32c6) + komplettes Flash-Abbild
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v5.5
+          target: esp32c6
+          path: firmware
+          command: >-
+            idf.py build &&
+            cd build &&
+            python -m esptool --chip esp32c6 merge_bin -o lichterkette-full.bin @flash_args
+      - name: Dateien sammeln
+        run: |
+          mkdir -p out
+          cp firmware/build/lichterkette.bin out/lichterkette-ota.bin
+          cp firmware/build/lichterkette-full.bin out/lichterkette-full.bin
+          cd firmware/build
+          zip -j ../../out/lichterkette-firmware-einzeldateien.zip \
+            bootloader/bootloader.bin partition_table/partition-table.bin \
+            ota_data_initial.bin lichterkette.bin flash_args
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: out/*
+
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter test
+      - run: flutter build apk --release
+      - run: flutter build apk --release --split-per-abi
+      - name: Dateien sammeln
+        run: |
+          mkdir -p ../out
+          cp build/app/outputs/flutter-apk/app-release.apk ../out/lichterketten-android.apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk ../out/lichterketten-android-arm64.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: out/*
+
+  release:
+    needs: [firmware, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          body: |
+            ## Firmware (ESP32-C6)
+            - `lichterkette-full.bin` – komplettes Abbild für das **erste Flashen** (Programmierboard):
+              `python -m esptool --chip esp32c6 -b 460800 write_flash 0x0 lichterkette-full.bin`
+            - `lichterkette-ota.bin` – **Update per WLAN**:
+              `python tools/lkctl.py <kette> ota lichterkette-ota.bin`
+            - `lichterkette-firmware-einzeldateien.zip` – Bootloader, Partitionstabelle, App + `flash_args`
+
+            ## App (Android)
+            - `lichterketten-android-arm64.apk` – für fast alle aktuellen Handys (kleiner)
+            - `lichterketten-android.apk` – universell (alle Architekturen)
+
+            Installation: APK aufs Handy kopieren, antippen, „Apps aus unbekannten Quellen“ einmal erlauben.
+            iPhone: Build über GitHub Actions ohne Signatur; Installation braucht einen Apple-Developer-Account.
