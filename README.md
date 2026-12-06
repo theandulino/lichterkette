@@ -25,7 +25,7 @@ Die Firmware baut lokal mit **ESP-IDF v5.5** fehlerfrei (Binary ca. 1,4 MB, 24 %
 
 ```powershell
 git clone -b v5.5 --depth 1 --recursive --shallow-submodules https://github.com/espressif/esp-idf.git C:\esp\esp-idf
-$env:IDF_TOOLS_PATH = "C:\esp	ools"; C:\esp\esp-idf\install.ps1 esp32c6    # mit Python 3.10 im PATH
+$env:IDF_TOOLS_PATH = "C:\esp\tools"; C:\esp\esp-idf\install.ps1 esp32c6    # mit Python 3.10 im PATH
 cmd /c mklink /J C:\esp\lk "<Pfad zu diesem Repo>"
 ```
 
