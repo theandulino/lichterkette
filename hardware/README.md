@@ -36,6 +36,29 @@ Feste Positionen, **beim Blick auf die Unterseite**: LED-Pads oben links, Seiten
 rechts mit dem Stößel bündig zum oberen Rand. Oberseite: ESP32-C6-MINI-1U links, USB-C rechts.
 Flashen über 6 Pogo-Pads (J4, 2 × 3, 1,27 mm) an der Unterseite, Gegenstück ist das Programmierboard.
 
+## Routing (Freerouting)
+
+Beide Platinen werden mit [Freerouting](https://github.com/freerouting/freerouting) **v2.6.0 (CLI, Windows)**
+geroutet. Das Skript [`tools/route.py`](tools/route.py) setzt Netzklassen (Leistung breiter), legt einen
+0,35-mm-Sperrrand an der Platinenkante an, exportiert Specctra-DSN, routet, importiert das Ergebnis,
+füllt GND-Flächen und lässt die DRC laufen.
+
+```powershell
+$env:FREEROUTING = "C:\Pfad\zu\freerouting-cli.exe"
+& "C:\Program Files\KiCad\10.0\bin\python.exe" hardware/tools/gen_pcb.py 0.3          # Platzierung neu
+& "C:\Program Files\KiCad\10.0\bin\python.exe" hardware/tools/route.py main 100
+& "C:\Program Files\KiCad\10.0\bin\python.exe" hardware/programmer/gen_programmer_pcb.py
+& "C:\Program Files\KiCad\10.0\bin\python.exe" hardware/tools/route.py programmer 80
+```
+
+| | Lagen | Leiterbahn Signal / Leistung | Abstand | Via |
+|---|---|---|---|---|
+| Lichterkette | 4 | 0,15 / 0,3 mm | 0,15 mm | 0,45 / 0,2 mm |
+| Programmierboard | 2 | 0,15 / 0,4 mm | 0,15 mm | 0,6 / 0,3 mm |
+
+Autorouting ist ein Startpunkt: Vor der Bestellung die kritischen Stellen von Hand prüfen
+(Buck-Boost-Schleife L1/U3/C5/C7/C8 kurz halten, Kupferfläche am Kollektor von Q1, Antennenkabel weg vom Akku).
+
 ## Programmierboard ([`programmer/`](programmer))
 
 Separate kleine Platine (30 × 18 mm, 2 Lagen, einseitig) zum **ersten Flashen** über die 6 Pogo-Pads (J4)
