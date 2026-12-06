@@ -15,6 +15,7 @@ docs/api.md      Schnittstellen-Spezifikation (Grundlage für Firmware und App)
 firmware/        ESP-IDF-Projekt für den ESP32-C6
 hardware/        KiCad-Projekte (Lichterkette + Programmierboard), Fertigungsdaten für JLCPCB
 tools/lkctl.py   Ketten per Kommandozeile steuern, koppeln, OTA
+tools/emulator.py  Emulierte Ketten (API + mDNS + Webansicht) zum Testen ohne Hardware
 app/             Flutter-App (Android + iOS)
 ```
 
@@ -58,6 +59,22 @@ Zum Entwickeln reicht ein **ESP32-C6-DevKitC-1** oder **Seeed XIAO ESP32-C6**. D
 lassen sich unter `menuconfig → Lichterkette → Pins` anpassen.
 
 Bei jedem Push baut GitHub Actions die Firmware (`.github/workflows/firmware.yml`).
+
+## Emulator (ohne Hardware testen)
+
+`tools/emulator.py` verhält sich im Netz wie echte Ketten mit der Firmware: dieselbe API inkl. Koppeln und
+Signaturprüfung, mDNS-Ankündigung als `_lichter._tcp` (die App findet ihn im WLAN), simulierter Akku
+(2× NiMH, Laden über „USB“), Taster und Timer. Jede emulierte Kette hat eine Webseite mit animierter Kette.
+
+```powershell
+python tools/emulator.py --count 3 --group Wohnzimmer             # 3 Ketten auf Port 8080-8082
+python tools/emulator.py --chain antiparallel --speed 60           # Akku 60x schneller
+```
+
+Danach im Browser `http://<PC-IP>:8080/` öffnen und die App starten (Handy im selben WLAN).
+Windows fragt beim ersten Start, ob Python ins Netzwerk darf: „Private Netzwerke“ erlauben.
+
+![Emulator](docs/emulator.jpg)
 
 ## Steuern ohne App
 
