@@ -19,6 +19,25 @@ app/             Flutter-App (folgt)
 
 ## Firmware bauen
 
+Die Firmware baut lokal mit **ESP-IDF v5.5** fehlerfrei (Binary ca. 1,4 MB, 24 % Reserve in der OTA-Partition).
+
+**Einmalige Einrichtung unter Windows** (ESP-IDF verträgt keine Leerzeichen im Pfad):
+
+```powershell
+git clone -b v5.5 --depth 1 --recursive --shallow-submodules https://github.com/espressif/esp-idf.git C:\esp\esp-idf
+$env:IDF_TOOLS_PATH = "C:\esp	ools"; C:\esp\esp-idf\install.ps1 esp32c6    # mit Python 3.10 im PATH
+cmd /c mklink /J C:\esp\lk "<Pfad zu diesem Repo>"
+```
+
+Danach:
+
+```powershell
+.irmware\idf.ps1 build
+.irmware\idf.ps1 -p COM5 flash monitor
+```
+
+### Manuell (Linux/macOS)
+
 Voraussetzung: [ESP-IDF v5.5](https://docs.espressif.com/projects/esp-idf/en/v5.5/esp32c6/get-started/)
 
 ```powershell
