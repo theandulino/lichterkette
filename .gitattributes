@@ -1,0 +1,4 @@
+# Dateien für den Linux-Server immer mit LF (systemd/nginx vertragen kein CRLF)
+telemetry/*.py text eol=lf
+telemetry/*.service text eol=lf
+telemetry/*.conf text eol=lf
