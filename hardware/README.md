@@ -47,6 +47,8 @@ füllt GND-Flächen und lässt die DRC laufen.
 $env:FREEROUTING = "C:\Pfad\zu\freerouting-cli.exe"
 & "C:\Program Files\KiCad\10.0\bin\python.exe" hardware/tools/gen_pcb.py 0.3          # Platzierung neu
 & "C:\Program Files\KiCad\10.0\bin\python.exe" hardware/tools/route.py main 100
+& "C:\Program Files\KiCad\10.0\bin\python.exe" hardware/tools/finish_route.py main     # Restverbindungen
+& "C:\Program Files\KiCad\10.0\bin\python.exe" hardware/tools/sync_paths.py hardware/lichterkette.kicad_pcb hardware/lichterkette.kicad_sch
 & "C:\Program Files\KiCad\10.0\bin\python.exe" hardware/programmer/gen_programmer_pcb.py
 & "C:\Program Files\KiCad\10.0\bin\python.exe" hardware/tools/route.py programmer 80
 ```
