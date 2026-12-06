@@ -6,7 +6,7 @@ Server und keine Cloud.
 
 - **Hardware:** eigene Platine (25 × 15 mm, 4 Lagen) im originalen Batteriekasten, 2× NiMH AA, Laden über USB-C
 - **Firmware:** ESP-IDF, WLAN mit automatischem Light-Sleep, lokale HTTP/JSON-API, mDNS
-- **App:** Flutter (folgt); bis dahin `tools/lkctl.py` (Kommandozeile)
+- **App:** Flutter (Android + iOS), siehe [app/README.md](app/README.md); dazu `tools/lkctl.py` (Kommandozeile)
 
 ## Struktur
 
@@ -15,7 +15,7 @@ docs/api.md      Schnittstellen-Spezifikation (Grundlage für Firmware und App)
 firmware/        ESP-IDF-Projekt für den ESP32-C6
 hardware/        KiCad-Projekte (Lichterkette + Programmierboard), Fertigungsdaten für JLCPCB
 tools/lkctl.py   Ketten per Kommandozeile steuern, koppeln, OTA
-app/             Flutter-App (folgt)
+app/             Flutter-App (Android + iOS)
 ```
 
 ## Firmware bauen
