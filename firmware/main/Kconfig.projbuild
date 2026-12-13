@@ -11,13 +11,13 @@ menu "Lichterkette"
             int "DRV8837 nSLEEP (extern Pull-Down!)"
             default 23
         config LK_PIN_BUTTON
-            int "Taster (aktiv low, LP-GPIO 0-7)"
+            int "Taster (aktiv low, muss aus dem Deep-Sleep wecken: C6 LP-GPIO 0-7, ESP32 RTC-GPIO)"
             default 3
         config LK_PIN_VBAT_ADC
-            int "Akkuspannung über Teiler (ADC1, GPIO0-6)"
+            int "Akkuspannung über Teiler (ADC1-Pin)"
             default 0
         config LK_PIN_ACP
-            int "LTC4060 ~ACP: USB vorhanden (aktiv low, LP-GPIO 0-7, weckt aus Deep-Sleep)"
+            int "LTC4060 ~ACP: USB vorhanden (aktiv low, weckt aus Deep-Sleep: C6 LP-GPIO 0-7, ESP32 RTC-GPIO)"
             default 1
         config LK_PIN_CHRG
             int "LTC4060 ~CHRG: lädt (aktiv low)"
@@ -64,6 +64,13 @@ menu "Lichterkette"
     config LK_AUTH_ALLOW_UNPAIRED
         bool "Unsignierte Anfragen erlauben, solange nicht gekoppelt"
         default y
+
+    config LK_DEV_FAKE_VBAT_MV
+        int "Entwicklung: feste Akkuspannung in mV statt ADC (0 = messen)"
+        default 0
+        help
+            Für Entwicklungsboards ohne Akku: Der offene ADC-Pin würde sonst einen leeren
+            Akku melden und die Kette in den Deep-Sleep schicken. z. B. 2600.
 
     config LK_DEV_WIFI_SSID
         string "Entwicklung: feste WLAN-SSID (leer = BLE-Einrichtung)"

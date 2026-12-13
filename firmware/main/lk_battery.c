@@ -90,6 +90,9 @@ static uint8_t mv_to_pct(int mv)
 
 static int read_pin_mv(void)
 {
+#if CONFIG_LK_DEV_FAKE_VBAT_MV > 0
+    return CONFIG_LK_DEV_FAKE_VBAT_MV * 1000 / CONFIG_LK_VBAT_DIVIDER_X1000;
+#endif
     int sum = 0, n = 0;
     for (int i = 0; i < 8; i++) {
         int raw;

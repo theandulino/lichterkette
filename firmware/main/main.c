@@ -96,7 +96,12 @@ static void deep_sleep(uint64_t wake_mask)
     lk_led_set(&st, 0);
     lk_battery_save();
     vTaskDelay(pdMS_TO_TICKS(200));
+#if CONFIG_IDF_TARGET_ESP32
+    /* klassischer ESP32: nur ALL_LOW/ANY_HIGH; bei genau einem Pin ist ALL_LOW dasselbe */
+    esp_sleep_enable_ext1_wakeup_io(wake_mask, ESP_EXT1_WAKEUP_ALL_LOW);
+#else
     esp_sleep_enable_ext1_wakeup_io(wake_mask, ESP_EXT1_WAKEUP_ANY_LOW);
+#endif
     esp_deep_sleep_start();
 }
 

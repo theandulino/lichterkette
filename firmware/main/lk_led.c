@@ -97,7 +97,10 @@ static void drv_sleep(void)
 
 static void set_channel(ledc_channel_t ch, uint32_t duty, uint32_t hpoint, uint32_t fade_ms)
 {
+#if SOC_LEDC_SUPPORT_FADE_STOP
     ledc_fade_stop(MODE, ch);
+#endif
+    /* Ohne fade_stop (klassischer ESP32) wartet der Treiber, bis ein laufender Fade fertig ist */
     if (fade_ms == 0) {
         ledc_set_duty_with_hpoint(MODE, ch, duty, hpoint);
         ledc_update_duty(MODE, ch);

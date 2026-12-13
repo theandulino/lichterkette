@@ -61,6 +61,19 @@ Reset und Bootmodus schaltet es automatisch. Alle weiteren Updates laufen per WL
 Zum Entwickeln reicht ein **ESP32-C6-DevKitC-1** oder **Seeed XIAO ESP32-C6**. Die Pins
 lassen sich unter `menuconfig → Lichterkette → Pins` anpassen.
 
+Ein **klassisches ESP32-Board** (WROOM-32, DevKitC) geht auch, mit eigenem Build-Ordner und den
+Einstellungen aus [`firmware/sdkconfig.defaults.esp32`](firmware/sdkconfig.defaults.esp32):
+Kette an GPIO 21 → 47 Ω → LED +, LED − → GPIO 22, BOOT-Taste = Taster, feste Akkuspannung 2,6 V
+(kein Akku nötig). Einmalig `C:\esp\esp-idf\install.ps1 esp32` (Xtensa-Compiler), dann:
+
+```powershell
+$env:LK_TARGET = "esp32"
+.\firmware\idf.ps1 -p COM3 flash monitor
+```
+
+WLAN-Daten bekommt die Kette per Bluetooth, z. B. mit der App **„ESP BLE Provisioning“** von Espressif
+(Proof of Possession: `lichterkette`).
+
 Bei jedem Push baut GitHub Actions die Firmware (`.github/workflows/firmware.yml`).
 
 ## Emulator (ohne Hardware testen)
